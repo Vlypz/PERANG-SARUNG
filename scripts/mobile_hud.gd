@@ -479,9 +479,9 @@ func _create_character_preview(parent: VBoxContainer) -> void:
 	camera.name = "HeroPreviewCamera"
 	camera.position = Vector3(0.25, 1.55, -4.8)
 	camera.fov = 35.0
+	_character_preview_world.add_child(camera)
 	camera.look_at(Vector3(0.0, 1.12, 0.0), Vector3.UP)
 	camera.current = true
-	_character_preview_world.add_child(camera)
 
 	var floor := MeshInstance3D.new()
 	floor.name = "HeroPreviewFloor"
