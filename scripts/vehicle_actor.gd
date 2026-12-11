@@ -91,7 +91,7 @@ func _build_vehicle() -> void:
 
 	# Front telescopic forks and rear shock absorbers.
 	for side in [-1.0, 1.0]:
-		var x := side * 0.22
+		var x: float = side * 0.22
 		_add_rod(_visual_root, "FrontFork%d" % int(side), Vector3(x, 1.22, -0.78), Vector3(x * 0.9, 0.39, -0.95), 0.055, _metal_material)
 		_add_rod(_visual_root, "ForkLower%d" % int(side), Vector3(x, 0.82, -0.88), Vector3(x * 0.9, 0.39, -0.95), 0.075, _frame_material)
 		_add_rod(_visual_root, "RearShock%d" % int(side), Vector3(side * 0.2, 0.98, 0.48), Vector3(side * 0.13, 0.48, 0.93), 0.045, _metal_material)
