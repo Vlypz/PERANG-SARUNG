@@ -71,7 +71,12 @@ def make_rig(hero_id):
     bpy.context.view_layer.objects.active=rig; rig.select_set(True); bpy.ops.object.mode_set(mode="EDIT")
     spec={"root":((0,0,.04),(0,0,.55),None),"hips":((0,0,.88),(0,0,1.18),"root"),
           "spine":((0,0,1.08),(0,0,1.58),"hips"),"chest":((0,0,1.48),(0,0,1.82),"spine"),
-          "neck":((0,0,1.80),(0,0,1.98),"chest"),"head":((0,0,1.94),(0,0,2.32),"neck")}
+          "neck":((0,0,1.80),(0,0,1.98),"chest"),"head":((0,0,1.94),(0,0,2.32),"neck"),
+          "jaw":((0,-.12,2.04),(0,-.18,2.12),"head"),
+          "eye.L":((-.078,-.17,2.15),(-.078,-.24,2.15),"head"),
+          "eye.R":((.078,-.17,2.15),(.078,-.24,2.15),"head"),
+          "eyelid.L":((-.078,-.20,2.18),(-.078,-.25,2.18),"head"),
+          "eyelid.R":((.078,-.20,2.18),(.078,-.25,2.18),"head")}
     for side,s in (("L",-1),("R",1)):
         spec.update({
           f"upper_arm.{side}":((s*.34,0,1.72),(s*.52,0,1.43),"chest"),
@@ -105,12 +110,14 @@ def hair(style,skin,hair_m,accent):
         for i in range(5): sphere("HairTexture",(-.16+i*.08,-.06,2.32+(.025 if i%2 else 0)),(.07,.075,.095),"head",hair_m)
 def animations(rig):
     clips={
-    "Idle":[(1,{}),(16,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,.025,0)}),(32,{}),(48,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,-.025,0)}),(64,{})],
+    "Idle":[(1,{}),(16,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,.025,0)}),(30,{"eyelid.L":(1.0,0,0),"eyelid.R":(1.0,0,0)}),(33,{}),(48,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,-.025,0)}),(64,{})],
     "Run":[(1,{"upper_arm.L":(.62,0,.05),"upper_arm.R":(-.62,0,-.05),"thigh.L":(-.62,0,0),"thigh.R":(.62,0,0),"shin.L":(.42,0,0),"spine":(.08,0,0)}),(9,{"upper_arm.L":(-.62,0,-.05),"upper_arm.R":(.62,0,.05),"thigh.L":(.62,0,0),"thigh.R":(-.62,0,0),"shin.R":(.42,0,0),"spine":(.08,0,0)}),(17,{"upper_arm.L":(.62,0,.05),"upper_arm.R":(-.62,0,-.05),"thigh.L":(-.62,0,0),"thigh.R":(.62,0,0),"shin.L":(.42,0,0),"spine":(.08,0,0)})],
     "SarungAction":[(1,{}),(5,{"upper_arm.R":(.55,0,-.15),"forearm.R":(-.35,0,0),"spine":(0,0,-.12)}),(9,{"upper_arm.R":(1.55,0,-.22),"forearm.R":(-.72,0,.08),"chest":(0,0,-.16),"hips":(0,0,-.10)}),(14,{"upper_arm.R":(-.30,0,.05),"forearm.R":(.15,0,0),"spine":(0,0,.06)}),(20,{})],
     "Skill":[(1,{}),(8,{"upper_arm.L":(-.85,0,-.25),"upper_arm.R":(-.85,0,.25),"forearm.L":(-.25,0,0),"forearm.R":(-.25,0,0)}),(18,{"upper_arm.L":(-1.25,0,-.35),"upper_arm.R":(-1.25,0,.35),"forearm.L":(-.45,0,0),"forearm.R":(-.45,0,0),"chest":(-.08,0,0)}),(26,{})],
     "Ultimate":[(1,{}),(8,{"upper_arm.L":(-.95,0,-.4),"upper_arm.R":(-.95,0,.4),"spine":(-.08,0,0)}),(17,{"upper_arm.L":(-1.65,0,-.55),"upper_arm.R":(-1.65,0,.55),"forearm.L":(-.35,0,0),"forearm.R":(-.35,0,0),"head":(-.12,0,0)}),(26,{"upper_arm.L":(-1.25,0,-.45),"upper_arm.R":(-1.25,0,.45)}),(36,{})],
     "Hit":[(1,{}),(3,{"spine":(.10,0,.26),"chest":(.05,0,.18),"upper_arm.L":(-.2,0,-.15),"upper_arm.R":(-.2,0,.15)}),(8,{})],
+    "Blink":[(1,{}),(3,{"eyelid.L":(1.0,0,0),"eyelid.R":(1.0,0,0)}),(6,{})],
+    "Talk":[(1,{}),(6,{"jaw":(.20,0,0),"head":(-.025,0,0)}),(10,{}),(14,{"jaw":(.17,0,0)}),(18,{})],
     "Knockdown":[(1,{}),(8,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)}),(20,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)})]}
     rig.animation_data_create()
     for clip,keys in clips.items():
@@ -137,10 +144,19 @@ def build_hero(hero):
     eye=mat("Eye_Dark",(.018,.014,.012),roughness=.35)
     for s in (-1,1):
         sphere("Ear",(s*.235,0,2.12),(.055,.075,.09),"head",skin)
-        sphere("Eye",(s*.078,-.190,2.15),(.035,.020,.027),"head",eye,segments=16,rings=10)
+        white=mat("Eye_White",(.92,.87,.78),roughness=.4)
+        iris=mat("Eye_Iris",(.18,.095,.045),roughness=.36)
+        pupil=mat("Eye_Pupil",(.012,.009,.008),roughness=.25)
+        sphere("EyeWhite",(s*.078,-.190,2.15),(.038,.020,.030),f"eye.{ 'L' if s<0 else 'R' }",white,segments=20,rings=12)
+        sphere("Iris",(s*.078,-.210,2.15),(.020,.012,.021),f"eye.{ 'L' if s<0 else 'R' }",iris,segments=16,rings=10)
+        sphere("Pupil",(s*.078,-.220,2.15),(.010,.008,.013),f"eye.{ 'L' if s<0 else 'R' }",pupil,segments=12,rings=8)
+        sphere("EyeCatchlight",(s*.072,-.228,2.161),(.005,.004,.006),f"eye.{ 'L' if s<0 else 'R' }",white,segments=8,rings=6)
         box("Eyebrow",(s*.078,-.202,2.205),(.095,.027,.024),"head",hair_m,.01,(0,0,s*.08))
+        sphere("UpperEyelid",(s*.078,-.207,2.181),(.047,.018,.012),f"eyelid.{ 'L' if s<0 else 'R' }",skin,segments=16,rings=8)
     sphere("Nose",(0,-.211,2.09),(.042,.055,.065),"head",skin)
-    box("Mouth",(0,-.203,2.025),(.085,.018,.014),"head",dark,.006); sphere("Chin",(0,-.08,1.99),(.11,.115,.065),"head",skin)
+    box("Mouth",(0,-.203,2.025),(.085,.018,.014),"jaw",dark,.006)
+    sphere("LowerJaw",(0,-.125,2.025),(.13,.09,.055),"jaw",skin)
+    sphere("Chin",(0,-.08,1.99),(.11,.115,.065),"head",skin)
     hair(style,skin,hair_m,accent)
     for side,s in (("L",-1),("R",1)):
         sphere("Shoulder_Pad",(s*.36,0,1.72),(.18,.22,.18),f"upper_arm.{side}",top)
