@@ -29,6 +29,38 @@ def mat(name,color,metallic=0.0,roughness=.68):
     if bs:
         bs.inputs["Base Color"].default_value=rgba(color); bs.inputs["Metallic"].default_value=metallic; bs.inputs["Roughness"].default_value=roughness
     MATERIALS[name]=m; return m
+def woven_mat(name,color,roughness=.84):
+    if name in MATERIALS: return MATERIALS[name]
+    m=mat(name,color,roughness=roughness)
+    nodes=m.node_tree.nodes; links=m.node_tree.links
+    bs=nodes.get("Principled BSDF")
+    texcoord=nodes.new("ShaderNodeTexCoord")
+    weave=nodes.new("ShaderNodeTexWave")
+    weave.wave_type="BANDS"; weave.bands_direction="X"
+    weave.inputs["Scale"].default_value=54.0
+    weave.inputs["Distortion"].default_value=2.8
+    weave.inputs["Detail"].default_value=2.0
+    ramp=nodes.new("ShaderNodeValToRGB")
+    base=tuple(max(0.0,min(1.0,v)) for v in color)
+    low=tuple(v*.78 for v in base)
+    high=tuple(min(1.0,v*1.08+.025) for v in base)
+    ramp.color_ramp.elements[0].color=rgba(low)
+    ramp.color_ramp.elements[1].color=rgba(high)
+    grain=nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value=185.0
+    grain.inputs["Detail"].default_value=2.0
+    grain.inputs["Roughness"].default_value=.72
+    bump=nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value=.12
+    bump.inputs["Distance"].default_value=.018
+    links.new(texcoord.outputs["Generated"],weave.inputs["Vector"])
+    links.new(weave.outputs["Fac"],ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"],bs.inputs["Base Color"])
+    links.new(texcoord.outputs["Generated"],grain.inputs["Vector"])
+    links.new(grain.outputs["Fac"],bump.inputs["Height"])
+    links.new(bump.outputs["Normal"],bs.inputs["Normal"])
+    MATERIALS[name]=m
+    return m
 def move_obj(o):
     for c in list(o.users_collection): c.objects.unlink(o)
     COLLECTION.objects.link(o)
@@ -133,9 +165,9 @@ def animations(rig):
 def build_hero(hero):
     hero_id,name,role,primary,sarong_col,accent_col,hair_col,skin_col,style,gear=hero
     new_collection(hero_id); rig=make_rig(hero_id)
-    skin=mat("Skin",skin_col,roughness=.73); top=mat("Top_Cloth",primary,roughness=.78)
-    sarong=mat("Sarong_Cloth",sarong_col,roughness=.86); accent=mat("Embroidery",accent_col,.12,.48)
-    hair_m=mat("Hair",hair_col,roughness=.9); pants=mat("Trousers",(.075,.095,.12),roughness=.87)
+    skin=mat("Skin",skin_col,roughness=.73); top=woven_mat("Top_Cloth",primary,.78)
+    sarong=woven_mat("Sarong_Cloth",sarong_col,.86); accent=mat("Embroidery",accent_col,.12,.48)
+    hair_m=mat("Hair",hair_col,roughness=.9); pants=woven_mat("Trousers",(.075,.095,.12),.87)
     shoe=mat("Footwear",(.035,.045,.055),roughness=.62); dark=mat("Seam_Detail",tuple(c*.48 for c in sarong_col),roughness=.82)
     sphere("Torso_Main",(0,0,1.55),(.345,.235,.43),"chest",top); sphere("Lower_Torso",(0,0,1.27),(.30,.21,.22),"spine",top)
     sphere("Chest_Panel",(0,-.205,1.57),(.235,.045,.23),"chest",top); sphere("Neck",(0,0,1.94),(.12,.12,.16),"neck",skin)
