@@ -56,6 +56,13 @@ var _guard_timer := 0.0
 var _guard_bonus := 0.0
 var _revive_token := 0
 var _base_speed := 5.5
+var stamina: float = 100.0
+var is_sprinting: bool = false
+var is_reviving: bool = false
+var _sprint_button_active: bool = false
+var _sprint_requested: bool = false
+var _stamina_regen_delay: float = 0.0
+var _jump_key_was_down: bool = false
 var _visual: HeroVisual
 
 
@@ -95,6 +102,40 @@ func set_mobile_input(value: Vector2) -> void:
 	mobile_input = value.limit_length(1.0)
 
 
+func set_sprint_active(active: bool) -> void:
+	_sprint_button_active = active
+	_sprint_requested = active
+
+
+func _update_stamina(delta: float) -> void:
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.35
+	if is_local_player:
+		moving = moving or mobile_input.length() > 0.12
+		moving = moving or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_A)
+		moving = moving or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)
+	if is_sprinting and moving and life_state == LifeState.ALIVE:
+		stamina = maxf(0.0, stamina - 23.0 * delta)
+		_stamina_regen_delay = 1.05
+		if stamina <= 0.0:
+			_sprint_requested = false
+	else:
+		_stamina_regen_delay = maxf(0.0, _stamina_regen_delay - delta)
+		if _stamina_regen_delay <= 0.0 and life_state == LifeState.ALIVE:
+			stamina = minf(100.0, stamina + 17.0 * delta)
+
+
+func perform_jump() -> bool:
+	if life_state != LifeState.ALIVE or vehicle_mode or not is_on_floor() or stamina < 18.0:
+		return false
+	velocity.y = 8.1
+	stamina = maxf(0.0, stamina - 18.0)
+	_stamina_regen_delay = 0.8
+	is_sprinting = false
+	action_feedback.emit(self, "Lompatan!")
+	stats_changed.emit(self)
+	return true
+
+
 func set_vehicle_mode(enabled: bool, vehicle: Node3D = null) -> void:
 	vehicle_mode = enabled
 	active_vehicle = vehicle
@@ -118,7 +159,17 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
+	if is_local_player:
+		_sprint_requested = _sprint_button_active or Input.is_key_pressed(KEY_SHIFT)
+		var jump_key_down := Input.is_key_pressed(KEY_SPACE)
+		if jump_key_down and not _jump_key_was_down:
+			perform_jump()
+		_jump_key_was_down = jump_key_down
+	is_sprinting = _sprint_requested and stamina > 0.5 and life_state == LifeState.ALIVE and not vehicle_mode
+	_update_stamina(delta)
+
 	if life_state == LifeState.KNOCKED_DOWN:
+		is_sprinting = false
 		knockdown_time_left -= delta
 		if knockdown_time_left <= 0.0:
 			eliminate(null)
@@ -154,7 +205,8 @@ func _physics_process(delta: float) -> void:
 
 func _apply_movement(direction: Vector3, delta: float) -> void:
 	direction = direction.limit_length(1.0)
-	var speed := _base_speed * (1.45 if _speed_boost_timer > 0.0 else 1.0)
+	var speed_multiplier := 1.45 if _speed_boost_timer > 0.0 else (1.32 if is_sprinting else 1.0)
+	var speed := _base_speed * speed_multiplier
 	if is_bot:
 		speed *= [0.88, 1.0, 1.12][clampi(bot_difficulty, 0, 2)]
 	velocity.x = direction.x * speed
@@ -166,10 +218,11 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 
 
 func _apply_gravity(delta: float) -> void:
-	if not is_on_floor():
-		velocity.y -= 24.0 * delta
+	if is_on_floor():
+		if velocity.y < 0.0:
+			velocity.y = 0.0
 	else:
-		velocity.y = 0.0
+		velocity.y -= 24.0 * delta
 
 
 func _bot_update(delta: float) -> void:
@@ -201,6 +254,8 @@ func _bot_update(delta: float) -> void:
 		offset.y = 0.0
 		var distance := offset.length()
 		var reach: float = [3.2, 3.0, 3.8][clampi(bot_difficulty, 0, 2)]
+		_sprint_requested = distance > 22.0 and stamina > 12.0
+		is_sprinting = _sprint_requested and life_state == LifeState.ALIVE
 		if distance > reach:
 			direction = offset.normalized()
 		else:
@@ -215,6 +270,7 @@ func _bot_update(delta: float) -> void:
 				ultimate_charge = minf(100.0, ultimate_charge + 5.0)
 				_bot_action_timer = randf_range(cooldowns[bot_difficulty] * 0.85, cooldowns[bot_difficulty] * 1.15)
 	else:
+		_sprint_requested = false
 		_roam_timer -= delta
 		if _roam_timer <= 0.0:
 			_roam_direction = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
@@ -432,6 +488,7 @@ func try_revive(target: PlayerActor) -> bool:
 	if team_id != target.team_id or team_id < 0 or global_position.distance_to(target.global_position) > 3.0:
 		return false
 	target.revive_locked = true
+	is_reviving = true
 	target._revive_token += 1
 	var token := target._revive_token
 	target._complete_revive_after(self, damage_sequence, token)
@@ -459,6 +516,8 @@ func _complete_revive_after(reviver: PlayerActor, start_damage_sequence: int, to
 		stats_changed.emit(self)
 	else:
 		revive_locked = false
+	if valid_reviver:
+		reviver.is_reviving = false
 
 
 func restore_health(points: float) -> void:
