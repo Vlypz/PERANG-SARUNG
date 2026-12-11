@@ -1,6 +1,8 @@
 extends CanvasLayer
 class_name MobileHUD
 
+const JOYSTICK_SCRIPT = preload("res://scripts/virtual_joystick.gd")
+
 signal movement_changed(value: Vector2)
 signal action_pressed
 signal revive_pressed
@@ -19,7 +21,7 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
-	var joystick := VirtualJoystick.new()
+	var joystick = JOYSTICK_SCRIPT.new()
 	joystick.name = "MovementJoystick"
 	joystick.anchor_left = 0.0
 	joystick.anchor_top = 1.0
@@ -30,7 +32,7 @@ func _ready() -> void:
 	joystick.offset_right = 192.0
 	joystick.offset_bottom = -22.0
 	root.add_child(joystick)
-	joystick.vector_changed.connect(func(value: Vector2) -> void: movement_changed.emit(value))
+	joystick.connect("vector_changed", func(value: Vector2) -> void: movement_changed.emit(value))
 
 	_status_label = Label.new()
 	_status_label.position = Vector2(22, 18)
