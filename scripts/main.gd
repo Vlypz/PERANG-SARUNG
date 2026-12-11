@@ -822,6 +822,8 @@ func _on_revive() -> void:
 		if actor.team_id == local_player.team_id and actor.life_state == PlayerActor.LifeState.KNOCKED_DOWN:
 			if local_player.try_revive(actor):
 				hud.show_message("Proses revive dimulai: 6 detik")
+				if is_instance_valid(game_audio):
+					game_audio.play_effect("revive")
 			else:
 				hud.show_message("Dekati rekan tim untuk revive")
 			return
@@ -836,13 +838,18 @@ func _on_use_item() -> void:
 func _on_jump() -> void:
 	if not is_instance_valid(local_player):
 		return
-	if not local_player.perform_jump():
+	if local_player.perform_jump():
+		if is_instance_valid(game_audio):
+			game_audio.play_effect("jump")
+	else:
 		hud.show_message("Lompatan perlu tanah dan stamina cukup")
 
 
 func _on_sprint_changed(active: bool) -> void:
 	if is_instance_valid(local_player):
 		local_player.set_sprint_active(active)
+		if active and is_instance_valid(game_audio):
+			game_audio.play_effect("sprint")
 
 
 func _on_vehicle() -> void:
@@ -851,6 +858,8 @@ func _on_vehicle() -> void:
 	for vehicle in vehicles:
 		if is_instance_valid(vehicle) and vehicle.interact(local_player):
 			hud.show_message("Kendaraan berhasil digunakan")
+			if is_instance_valid(game_audio):
+				game_audio.play_effect("vehicle")
 			return
 	hud.show_message("Dekati kendaraan untuk berinteraksi")
 
@@ -872,6 +881,12 @@ func _on_actor_action_feedback(_actor: PlayerActor, message: String) -> void:
 		return
 	if message.begins_with("Mengambil"):
 		game_audio.play_effect("pickup")
+	elif message.to_lower().contains("lompatan"):
+		game_audio.play_effect("jump")
+	elif message.to_lower().contains("mendarat"):
+		game_audio.play_effect("land")
+	elif message.to_lower().contains("revive"):
+		game_audio.play_effect("revive")
 	elif message.to_lower().contains("skill") or message.to_lower().contains("ultimate") or message.to_lower().contains("perlindungan") or message.to_lower().contains("pemulihan"):
 		game_audio.play_effect("skill")
 	else:
