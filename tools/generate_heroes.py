@@ -144,6 +144,14 @@ def animations(rig):
     clips={
     "Idle":[(1,{}),(16,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,.025,0)}),(30,{"eyelid.L":(1.0,0,0),"eyelid.R":(1.0,0,0)}),(33,{}),(48,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,-.025,0)}),(64,{})],
     "Run":[(1,{"upper_arm.L":(.62,0,.05),"upper_arm.R":(-.62,0,-.05),"thigh.L":(-.62,0,0),"thigh.R":(.62,0,0),"shin.L":(.42,0,0),"spine":(.08,0,0)}),(9,{"upper_arm.L":(-.62,0,-.05),"upper_arm.R":(.62,0,.05),"thigh.L":(.62,0,0),"thigh.R":(-.62,0,0),"shin.R":(.42,0,0),"spine":(.08,0,0)}),(17,{"upper_arm.L":(.62,0,.05),"upper_arm.R":(-.62,0,-.05),"thigh.L":(-.62,0,0),"thigh.R":(.62,0,0),"shin.L":(.42,0,0),"spine":(.08,0,0)})],
+    "Walk":[(1,{"upper_arm.L":(.32,0,.025),"upper_arm.R":(-.32,0,-.025),"thigh.L":(-.34,0,0),"thigh.R":(.34,0,0)}),(12,{"upper_arm.L":(-.32,0,-.025),"upper_arm.R":(.32,0,.025),"thigh.L":(.34,0,0),"thigh.R":(-.34,0,0)}),(24,{"upper_arm.L":(.32,0,.025),"upper_arm.R":(-.32,0,-.025),"thigh.L":(-.34,0,0),"thigh.R":(.34,0,0)})],
+    "Sprint":[(1,{"upper_arm.L":(.92,0,.10),"upper_arm.R":(-.92,0,-.10),"thigh.L":(-.88,0,0),"thigh.R":(.88,0,0),"shin.L":(.58,0,0),"spine":(.16,0,0),"chest":(-.06,0,0)}),(6,{"upper_arm.L":(-.92,0,-.10),"upper_arm.R":(.92,0,.10),"thigh.L":(.88,0,0),"thigh.R":(-.88,0,0),"shin.R":(.58,0,0),"spine":(.16,0,0),"chest":(-.06,0,0)}),(11,{"upper_arm.L":(.92,0,.10),"upper_arm.R":(-.92,0,-.10),"thigh.L":(-.88,0,0),"thigh.R":(.88,0,0),"shin.L":(.58,0,0),"spine":(.16,0,0),"chest":(-.06,0,0)})],
+    "Jump":[(1,{}),(5,{"hips":(.08,0,0),"upper_arm.L":(-.45,0,-.25),"upper_arm.R":(-.45,0,.25),"thigh.L":(-.35,0,0),"thigh.R":(-.35,0,0)}),(10,{"hips":(.12,0,0),"upper_arm.L":(-1.2,0,-.38),"upper_arm.R":(-1.2,0,.38),"thigh.L":(-.55,0,0),"thigh.R":(-.55,0,0),"shin.L":(.45,0,0),"shin.R":(.45,0,0)}),(16,{"hips":(.05,0,0),"upper_arm.L":(-.8,0,-.25),"upper_arm.R":(-.8,0,.25),"thigh.L":(-.38,0,0),"thigh.R":(-.38,0,0)}),(22,{})],
+    "Fall":[(1,{"upper_arm.L":(-.55,0,-.6),"upper_arm.R":(-.55,0,.6),"thigh.L":(.18,0,0),"thigh.R":(-.18,0,0),"spine":(.12,0,0)}),(10,{"upper_arm.L":(-.75,0,-.8),"upper_arm.R":(-.75,0,.8),"thigh.L":(.28,0,0),"thigh.R":(-.28,0,0),"spine":(.16,0,0)}),(20,{"upper_arm.L":(-.55,0,-.6),"upper_arm.R":(-.55,0,.6),"thigh.L":(.18,0,0),"thigh.R":(-.18,0,0),"spine":(.12,0,0)})],
+    "Land":[(1,{"upper_arm.L":(-.45,0,-.18),"upper_arm.R":(-.45,0,.18),"thigh.L":(-.22,0,0),"thigh.R":(-.22,0,0)}),(4,{"hips":(.24,0,0),"spine":(-.28,0,0),"chest":(-.12,0,0),"upper_arm.L":(.32,0,-.18),"upper_arm.R":(.32,0,.18),"thigh.L":(-.82,0,0),"thigh.R":(-.82,0,0),"shin.L":(.88,0,0),"shin.R":(.88,0,0)}),(10,{"hips":(.08,0,0),"spine":(-.08,0,0),"thigh.L":(-.18,0,0),"thigh.R":(-.18,0,0)}),(16,{})],
+    "Revive":[(1,{"hips":(.22,0,0),"spine":(-.14,0,0),"upper_arm.L":(-.8,0,-.2),"upper_arm.R":(-.95,0,.2),"forearm.R":(-.3,0,0),"thigh.L":(-.85,0,0),"thigh.R":(.2,0,0),"shin.L":(.8,0,0)}),(15,{"hips":(.22,0,0),"spine":(-.08,0,0),"upper_arm.L":(-.45,0,-.15),"upper_arm.R":(-.55,0,.15),"forearm.R":(-.65,0,0),"thigh.L":(-.85,0,0),"thigh.R":(.2,0,0),"shin.L":(.8,0,0)}),(30,{"hips":(.22,0,0),"spine":(-.14,0,0),"upper_arm.L":(-.8,0,-.2),"upper_arm.R":(-.95,0,.2),"forearm.R":(-.3,0,0),"thigh.L":(-.85,0,0),"thigh.R":(.2,0,0),"shin.L":(.8,0,0)}),(45,{"hips":(.22,0,0),"spine":(-.08,0,0),"upper_arm.L":(-.45,0,-.15),"upper_arm.R":(-.55,0,.15),"forearm.R":(-.65,0,0),"thigh.L":(-.85,0,0),"thigh.R":(.2,0,0),"shin.L":(.8,0,0)}),(60,{})],
+    "Victory":[(1,{}),(8,{"upper_arm.L":(-1.15,0,-.48),"upper_arm.R":(-1.15,0,.48),"chest":(-.08,0,0),"head":(-.12,0,0)}),(16,{"upper_arm.L":(-1.45,0,-.62),"upper_arm.R":(-1.45,0,.62),"chest":(-.12,0,0),"head":(-.16,0,0)}),(26,{"upper_arm.L":(-.85,0,-.35),"upper_arm.R":(-.85,0,.35),"head":(.08,0,0)}),(40,{})],
+
     "SarungAction":[(1,{}),(5,{"upper_arm.R":(.55,0,-.15),"forearm.R":(-.35,0,0),"spine":(0,0,-.12)}),(9,{"upper_arm.R":(1.55,0,-.22),"forearm.R":(-.72,0,.08),"chest":(0,0,-.16),"hips":(0,0,-.10)}),(14,{"upper_arm.R":(-.30,0,.05),"forearm.R":(.15,0,0),"spine":(0,0,.06)}),(20,{})],
     "Skill":[(1,{}),(8,{"upper_arm.L":(-.85,0,-.25),"upper_arm.R":(-.85,0,.25),"forearm.L":(-.25,0,0),"forearm.R":(-.25,0,0)}),(18,{"upper_arm.L":(-1.25,0,-.35),"upper_arm.R":(-1.25,0,.35),"forearm.L":(-.45,0,0),"forearm.R":(-.45,0,0),"chest":(-.08,0,0)}),(26,{})],
     "Ultimate":[(1,{}),(8,{"upper_arm.L":(-.95,0,-.4),"upper_arm.R":(-.95,0,.4),"spine":(-.08,0,0)}),(17,{"upper_arm.L":(-1.65,0,-.55),"upper_arm.R":(-1.65,0,.55),"forearm.L":(-.35,0,0),"forearm.R":(-.35,0,0),"head":(-.12,0,0)}),(26,{"upper_arm.L":(-1.25,0,-.45),"upper_arm.R":(-1.25,0,.45)}),(36,{})],
@@ -165,7 +173,12 @@ def animations(rig):
 def build_hero(hero):
     hero_id,name,role,primary,sarong_col,accent_col,hair_col,skin_col,style,gear=hero
     new_collection(hero_id); rig=make_rig(hero_id)
-    skin=mat("Skin",skin_col,roughness=.73); top=woven_mat("Top_Cloth",primary,.78)
+    skin=mat("Skin",skin_col,roughness=.73)
+    skin_bs=skin.node_tree.nodes.get("Principled BSDF")
+    if skin_bs and "Subsurface Weight" in skin_bs.inputs:
+        skin_bs.inputs["Subsurface Weight"].default_value=.12
+        skin_bs.inputs["Subsurface Radius"].default_value=(1.0,.42,.22)
+    top=woven_mat("Top_Cloth",primary,.78)
     sarong=woven_mat("Sarong_Cloth",sarong_col,.86); accent=mat("Embroidery",accent_col,.12,.48)
     hair_m=mat("Hair",hair_col,roughness=.9); pants=woven_mat("Trousers",(.075,.095,.12),.87)
     shoe=mat("Footwear",(.035,.045,.055),roughness=.62); dark=mat("Seam_Detail",tuple(c*.48 for c in sarong_col),roughness=.82)
@@ -203,8 +216,16 @@ def build_hero(hero):
     cone("Sarong_Wrap",(0,0,.96),.405,.285,.72,"hips",sarong)
     ring("Sarong_Waist_Band",(0,0,1.305),.294,.036,"hips",accent); ring("Sarong_Hem_Border",(0,0,.61),.397,.028,"hips",accent)
     ring("Sarong_Middle_Weave",(0,0,.83),.367,.012,"hips",dark)
-    for p in range(12):
-        a=math.tau*p/12; sphere("Sarong_Pleat",(math.sin(a)*.355,math.cos(a)*.355,.96),(.018,.018,.27),"hips",dark,(0,0,a),12,8)
+    for p in range(16):
+        a=math.tau*p/16; sphere("Sarong_Pleat",(math.sin(a)*.355,math.cos(a)*.355,.96),(.014,.014,.29),"hips",dark,(0,0,a),12,8)
+    # Repeating front-panel geometry gives each woven sarong a recognisable motif.
+    for row in range(4):
+        for column in range(5):
+            px=-.22+column*.11
+            pz=.72+row*.115
+            box("Sarong_Diamond_%d_%d"%(row,column),(px,-.337,pz),(.052,.018,.052),"hips",accent,.008,(0,math.radians(45),0))
+    for seam_x in [-.29,.29]:
+        box("Sarong_Seam",(seam_x,-.326,.94),(.018,.014,.47),"hips",accent,.006)
     box("Sarong_Knot",(.20,-.31,1.24),(.18,.10,.15),"hips",accent,.035,(0,0,-.25))
     box("Sarong_Flap",(.23,-.33,1.04),(.13,.055,.36),"hips",sarong,.025,(0,0,-.12))
     for side,s in (("L",-1),("R",1)):
