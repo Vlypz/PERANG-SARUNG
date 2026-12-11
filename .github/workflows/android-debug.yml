@@ -43,9 +43,12 @@ jobs:
         run: |
           set -euo pipefail
           godot --version
-          godot --headless --editor --path . --quit
-          godot --headless --path . --script res://tests/smoke_test.gd
-          godot --headless --path . --quit-after 8
+          godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/import.log"; then exit 1; fi
+          godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/tests.log"; then exit 1; fi
+          godot --headless --path . --quit-after 8 2>&1 | tee "$RUNNER_TEMP/game.log"
+          if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/game.log"; then exit 1; fi
 
   android-debug:
     name: Export Android Debug APK
