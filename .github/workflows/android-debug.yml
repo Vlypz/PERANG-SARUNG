@@ -44,6 +44,7 @@ jobs:
           set -euo pipefail
           godot --version
           godot --headless --editor --path . --quit
+          godot --headless --path . --script res://tests/smoke_test.gd
           godot --headless --path . --quit-after 8
 
   android-debug:
