@@ -1,15 +1,15 @@
 ; PERANG SARUNG — Godot 4.7.2 stable
-; V1.03 expanded offline bot-match build, Android-first Compatibility renderer.
+; V1.04 expanded offline bot-match build, Android-first Compatibility renderer.
 
 config_version=5
 
 [application]
 config/name="PERANG SARUNG"
 config/icon="res://assets/perang_sarung_icon.svg"
-config/version="1.03"
+config/version="1.04"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/description="Original Indonesian 3D battle arena with 12 Blender-rigged heroes, facial and combat animation clips, PBR woven outfits, and offline matches."
+config/description="Indonesian 3D battle arena with 12 Blender-rigged heroes, 16 animation clips, jump and sprint stamina, upgraded Nusantara map and detailed motorbikes."
 
 [display]
 window/size/viewport_width=1280
