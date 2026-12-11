@@ -158,7 +158,7 @@ func _add_wheel(at: Vector3) -> void:
 	rim_mesh.bottom_radius = 0.205
 	rim_mesh.height = 0.215
 	rim.mesh = rim_mesh
-	rim.rotation_degrees.z = 90.0
+	# Rim inherits the tyre's axle orientation.
 	var alloy := StandardMaterial3D.new()
 	alloy.albedo_color = Color(0.48, 0.53, 0.57)
 	alloy.metallic = 0.72
@@ -173,7 +173,7 @@ func _add_wheel(at: Vector3) -> void:
 	hub_mesh.bottom_radius = 0.085
 	hub_mesh.height = 0.24
 	hub.mesh = hub_mesh
-	hub.rotation_degrees.z = 90.0
+	# Hub inherits the tyre's axle orientation.
 	hub.material_override = alloy
 	wheel.add_child(hub)
 
