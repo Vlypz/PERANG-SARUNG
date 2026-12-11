@@ -5,10 +5,10 @@ config_version=5
 
 [application]
 config/name="PERANG SARUNG"
-config/version="1.0.0"
+config/version="1.0.1"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/description="Original Indonesian 3D offline battle arena with optional 50-actor bot matches and sarong-themed non-weapon gameplay."
+config/description="Original Indonesian 3D offline battle arena with configurable bot difficulty, missions, achievements, starter loadouts, settings and original procedural audio."
 
 [display]
 window/size/viewport_width=1280
