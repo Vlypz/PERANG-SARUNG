@@ -24,6 +24,10 @@ This roadmap records the agreed product direction. A roadmap entry is not proof 
 - Starter non-weapon tool catalog: medical kit, bandage, water bottle, backpack, compass, binoculars, signal marker, traditional hand fan, folding mat, and woven protector.
 - Code-generated developer test arena and Android build entry point.
 
+## Verification state
+
+The source files and automated repository checks are committed. The GitHub Actions structure/manifest validation passed, but Unity compilation, Play Mode testing, and Android APK generation remain unverified because the Unity license secrets are not configured yet.
+
 ## Next implementation milestones
 
 1. Character production: original hero designs, rigged meshes, animation controller, cosmetics, and character selection. The empty source repository had no existing character models to import.
