@@ -364,6 +364,37 @@ func _add_building(at: Vector3, dimensions: Vector3, color: Color) -> void:
 		sill.position = window.position + Vector3(0.0, -window_height * 0.5 - 0.07, 0.015)
 		sill.material_override = _material(Color(0.78, 0.7, 0.55))
 		body.add_child(sill)
+	# Second-floor windows, sunshades and AC housings make town buildings less flat.
+	if dimensions.y > 6.5:
+		for side in [-1.0, 1.0]:
+			var upper_window := MeshInstance3D.new()
+			var upper_mesh := BoxMesh.new()
+			upper_mesh.size = Vector3(window_width * 0.88, window_height * 0.82, 0.075)
+			upper_window.mesh = upper_mesh
+			upper_window.position = Vector3(side * dimensions.x * 0.27, dimensions.y * 0.32, facade_z)
+			upper_window.material_override = _material(Color(0.12, 0.3, 0.39))
+			body.add_child(upper_window)
+			var awning := MeshInstance3D.new()
+			var awning_mesh := BoxMesh.new()
+			awning_mesh.size = Vector3(window_width + 0.3, 0.12, 0.52)
+			awning.mesh = awning_mesh
+			awning.position = upper_window.position + Vector3(0.0, window_height * 0.5 + 0.12, 0.2)
+			awning.material_override = _material(Color(0.34, 0.23, 0.16))
+			body.add_child(awning)
+		var ac_unit := MeshInstance3D.new()
+		var ac_mesh := BoxMesh.new()
+		ac_mesh.size = Vector3(1.15, 0.48, 0.42)
+		ac_unit.mesh = ac_mesh
+		ac_unit.position = Vector3(dimensions.x * 0.38, dimensions.y * 0.16, facade_z - 0.28)
+		ac_unit.material_override = _material(Color(0.76, 0.79, 0.78))
+		body.add_child(ac_unit)
+		var ac_vent := MeshInstance3D.new()
+		var vent_mesh := BoxMesh.new()
+		vent_mesh.size = Vector3(0.68, 0.24, 0.035)
+		ac_vent.mesh = vent_mesh
+		ac_vent.position = ac_unit.position + Vector3(0.0, 0.0, -0.23)
+		ac_vent.material_override = _material(Color(0.18, 0.22, 0.23))
+		body.add_child(ac_vent)
 	add_child(body)
 
 
@@ -376,6 +407,9 @@ func _add_house(at: Vector3, wall_color: Color, has_veranda: bool) -> void:
 	roof.position = at + Vector3(0, 7.1, 0)
 	roof.material_override = _material(Color(0.35, 0.16, 0.11))
 	add_child(roof)
+	_add_detail_box(self, "RoofRidge", Vector3(14.4, 0.22, 0.24), at + Vector3(0, 8.68, 0), Color(0.24, 0.11, 0.08))
+	for side in [-1.0, 1.0]:
+		_add_detail_box(self, "RoofEave", Vector3(14.5, 0.16, 0.2), at + Vector3(0, 5.85, side * 5.15), Color(0.28, 0.13, 0.1))
 	if has_veranda:
 		var veranda := MeshInstance3D.new()
 		var veranda_mesh := BoxMesh.new()
@@ -384,6 +418,12 @@ func _add_house(at: Vector3, wall_color: Color, has_veranda: bool) -> void:
 		veranda.position = at + Vector3(0, 1.3, 7)
 		veranda.material_override = _material(Color(0.45, 0.31, 0.2))
 		add_child(veranda)
+		for side in [-1.0, 1.0]:
+			for post_z in [5.3, 8.4]:
+				_add_cylinder_detail(self, at + Vector3(side * 1.8, 0.0, post_z), 0.11, 2.65, Color(0.34, 0.22, 0.14))
+			_add_detail_box(self, "VerandaRail", Vector3(0.12, 0.12, 3.25), at + Vector3(side * 1.8, 1.05, 6.85), Color(0.52, 0.34, 0.2))
+		_add_detail_box(self, "VerandaStep", Vector3(2.2, 0.18, 0.75), at + Vector3(0, 0.12, 9.55), Color(0.48, 0.34, 0.22))
+		_add_detail_box(self, "VerandaAwning", Vector3(4.8, 0.18, 3.6), at + Vector3(0, 3.0, 7.0), Color(0.4, 0.22, 0.15))
 
 
 func _add_market_stalls(origin: Vector3) -> void:
