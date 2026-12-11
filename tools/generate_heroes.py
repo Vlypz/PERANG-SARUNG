@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate editable Blender hero sources and animated GLB assets for PERANG SARUNG."""
 from __future__ import annotations
-import argparse, math, os, sys
+import argparse, math, os, sys, shutil, zipfile
 import bpy
 from mathutils import Vector
 
@@ -222,9 +222,19 @@ def generate(out_dir):
         if not os.path.isfile(glb) or os.path.getsize(glb)<20000: raise RuntimeError("Invalid generated GLB: "+glb)
         records.append((hero[0],os.path.getsize(glb),os.path.getsize(blend)))
         print("GENERATED",hero[0],"GLB",records[-1][1],"BLEND",records[-1][2])
+    source_zip=os.path.join(out_dir,"PERANG_SARUNG_BLENDER_SOURCES.zip")
+    with zipfile.ZipFile(source_zip,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=8) as archive:
+        for hid,gs,bs in records:
+            archive.write(os.path.join(src,hid+".blend"),arcname=hid+".blend")
+    # Preserve editable Blender sources, but keep raw .blend files outside res://
+    # so Godot does not invoke its separate Blender source importer.
+    shutil.rmtree(src)
     with open(os.path.join(out_dir,"manifest.txt"),"w",encoding="utf-8") as f:
-        f.write("PERANG SARUNG - Blender rigged hero assets\nGLB: Godot-ready animated character model\n")
-        for hid,gs,bs in records: f.write(f"{hid}.glb\t{gs}\t{hid}.blend\t{bs}\n")
+        f.write("PERANG SARUNG - Blender rigged hero assets\\n")
+        f.write("12 Godot-ready GLB models with armatures and animation clips.\\n")
+        f.write("Editable Blender sources: PERANG_SARUNG_BLENDER_SOURCES.zip\\n")
+        for hid,gs,bs in records: f.write(f"{hid}.glb\\t{gs}\\t{hid}.blend in source ZIP\\t{bs}\\n")
+    print("BLENDER_SOURCE_PACKAGE",source_zip,os.path.getsize(source_zip))
     print("HERO_ASSET_COUNT",len(records))
     if len(records)!=12: raise RuntimeError("Expected exactly 12 hero assets")
 def main():
