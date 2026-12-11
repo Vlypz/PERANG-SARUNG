@@ -118,9 +118,6 @@ func build(profile: Dictionary) -> void:
 		_add_box(pelvis, "SarongStripe%d" % stripe_index, Vector3(0.53, 0.035, 0.025), Vector3(0.0, -0.20 + stripe_index * 0.095, -0.345), accent.darkened(0.12))
 
 	_add_box(pelvis, "SarongKnot", Vector3(0.15, 0.22, 0.09), Vector3(0.25, 0.25, -0.25), accent)
-	_add_box(_torso, "WristBandL", Vector3(0.17, 0.11, 0.16), Vector3(-0.43, -0.52, 0.0), accent)
-	_add_box(_torso, "WristBandR", Vector3(0.17, 0.11, 0.16), Vector3(0.43, -0.52, 0.0), accent)
-
 	match posmod(style_id, 6):
 		1:
 			_add_box(_torso, "Backpack", Vector3(0.38, 0.48, 0.22), Vector3(0.0, -0.04, 0.28), accent.darkened(0.18))
@@ -255,6 +252,9 @@ func _process(delta: float) -> void:
 	var arm_swing := 0.72
 	_arm_l.rotation.x = stride * arm_swing
 	_arm_r.rotation.x = opposite_stride * arm_swing
+	_arm_l.rotation.z = -0.07
+	_arm_r.rotation.z = 0.07
+	_torso.rotation.y = lerpf(_torso.rotation.y, 0.0, delta * 7.0)
 	_leg_l.rotation.x = opposite_stride * 0.82
 	_leg_r.rotation.x = stride * 0.82
 	_knee_l.rotation.x = maxf(0.0, stride) * 0.72
@@ -292,7 +292,9 @@ func _process(delta: float) -> void:
 	var ability_time := maxf(_skill_timer / 0.85, _ultimate_timer / 1.35)
 	_action_ring.visible = ability_time > 0.01
 	_action_ring.scale = Vector3.ONE * (1.0 + (1.0 - ability_time) * 0.9)
-	_ring_material.albedo_color.a = clampf(ability_time, 0.0, 0.88)
+	var ring_color: Color = _ring_material.albedo_color
+	ring_color.a = clampf(ability_time, 0.0, 0.88)
+	_ring_material.albedo_color = ring_color
 
 
 func _material(color: Color) -> StandardMaterial3D:
