@@ -13,6 +13,12 @@ var vehicles: Array[RideableVehicle] = []
 var hud: MobileHUD
 var active_mode: int = MatchRules.Mode.SQUAD
 var bots_enabled: bool = true
+var match_target_size: int = MatchRules.MAX_PLAYERS
+var bot_difficulty: int = 1
+var selected_loadout_id: String = "medical-kit"
+var settings_data: Dictionary = {}
+var camera_sensitivity: float = 0.004
+var sunlight: DirectionalLight3D
 var camera: Camera3D
 var camera_yaw: float = 0.0
 var camera_pitch: float = 0.28
@@ -31,7 +37,9 @@ var _district_markers: Array[Label3D] = []
 func _ready() -> void:
 	randomize()
 	profile_data = LocalProfile.load_data()
+	settings_data = LocalSettings.load_data()
 	_build_environment()
+	_apply_local_settings(settings_data)
 	_build_nusantara_map()
 	_spawn_vehicles()
 	_build_camera()
@@ -63,7 +71,7 @@ func _build_environment() -> void:
 	environment.ambient_light_energy = 0.9
 	world.environment = environment
 	add_child(world)
-	var sunlight := DirectionalLight3D.new()
+	sunlight = DirectionalLight3D.new()
 	sunlight.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
 	sunlight.light_energy = 1.2
 	sunlight.shadow_enabled = true
@@ -308,6 +316,9 @@ func _build_hud() -> void:
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
 	hud.start_match.connect(_start_match)
+	hud.settings_changed.connect(_on_settings_changed)
+	hud.mission_claim_requested.connect(_on_claim_mission)
+	hud.set_settings(settings_data)
 	hud.restart_pressed.connect(_restart_match)
 	hud.camera_look_changed.connect(_on_camera_look)
 	hud.action_pressed.connect(_on_action)
@@ -318,10 +329,13 @@ func _build_hud() -> void:
 	hud.vehicle_pressed.connect(_on_vehicle)
 
 
-func _start_match(mode: int, use_bots: bool, character_index: int) -> void:
+func _start_match(mode: int, use_bots: bool, character_index: int, requested_count: int = 50, difficulty: int = 1, loadout: String = "medical-kit") -> void:
 	_clear_match()
 	active_mode = mode
 	bots_enabled = use_bots
+	match_target_size = clampi(requested_count, 1, MatchRules.MAX_PLAYERS) if use_bots else 1
+	bot_difficulty = clampi(difficulty, 0, 2)
+	selected_loadout_id = loadout
 	match_started = true
 	match_finished = false
 	match_time = 0.0
@@ -338,7 +352,7 @@ func _start_match(mode: int, use_bots: bool, character_index: int) -> void:
 
 
 func _restart_match() -> void:
-	_start_match(active_mode, bots_enabled, _selected_character_index)
+	_start_match(active_mode, bots_enabled, _selected_character_index, match_target_size, bot_difficulty, selected_loadout_id)
 
 
 func _clear_match() -> void:
@@ -364,10 +378,12 @@ func _spawn_match_roster() -> void:
 	local.position = Vector3(0, 0, 8)
 	add_child(local)
 	local_player = local
+	var loadout := _get_loadout_definition(selected_loadout_id)
+	local.collect_loot(str(loadout.get("id", "medical-kit")), str(loadout.get("name", "Kotak P3K")), float(loadout.get("heal", 0.0)), str(loadout.get("kind", "heal")), float(loadout.get("value", 0.0)))
 	all_actors.append(local)
 
 	var team_size := MatchRules.team_size(active_mode)
-	var allies_needed := (team_size - 1) if bots_enabled else 0
+	var allies_needed := mini(team_size - 1, match_target_size - 1) if bots_enabled else 0
 	var next_character := 1
 
 	for i in range(allies_needed):
@@ -379,7 +395,7 @@ func _spawn_match_roster() -> void:
 
 	if bots_enabled:
 		var bot_index := 0
-		while all_actors.size() < MatchRules.MAX_PLAYERS:
+		while all_actors.size() < match_target_size:
 			var team_id := 1 + int(bot_index / team_size)
 			var profile: Dictionary = roster[(next_character + bot_index) % roster.size()].duplicate(true)
 			profile["style"] = (next_character + bot_index) % 4
@@ -400,6 +416,7 @@ func _create_bot(profile: Dictionary, assigned_team: int, at: Vector3, ally: boo
 	bot.setup(profile, assigned_team, active_mode, false, true)
 	bot.position = at
 	bot.is_bot = true
+	bot.bot_difficulty = bot_difficulty
 	bot.set_meta("is_ally_bot", ally)
 	add_child(bot)
 	return bot
@@ -463,8 +480,8 @@ func _spawn_match_loot() -> void:
 
 
 func _on_camera_look(relative: Vector2) -> void:
-	camera_yaw -= relative.x * 0.004
-	camera_pitch = clampf(camera_pitch + relative.y * 0.003, 0.08, 0.62)
+	camera_yaw -= relative.x * camera_sensitivity
+	camera_pitch = clampf(camera_pitch + relative.y * camera_sensitivity * 0.75, 0.08, 0.62)
 	if is_instance_valid(local_player):
 		local_player.camera_yaw = camera_yaw
 
@@ -557,7 +574,7 @@ func _update_match_state() -> void:
 			if actor.team_id == local_player.team_id:
 				local_team_alive = true
 	if not local_team_alive:
-		_finish_match(false, 50 - alive_count + 1)
+		_finish_match(false, match_target_size - alive_count + 1)
 	elif not bots_enabled:
 		return
 	elif active_teams.size() <= 1 and alive_count > 0:
@@ -569,11 +586,12 @@ func _finish_match(won: bool, placement: int) -> void:
 		return
 	match_finished = true
 	match_started = false
-	profile_data = LocalProfile.record_match(profile_data, won, kills, placement)
+	var dealt := int(local_player.damage_dealt) if is_instance_valid(local_player) else 0
+	profile_data = LocalProfile.record_match(profile_data, won, kills, placement, dealt)
 	hud.update_profile(profile_data)
 	var title := "JUARA PULAU!" if won else "PERTANDINGAN SELESAI"
-	var result := "%s\nMode: %s\nPosisi: #%d\nEliminasi: %d\nWaktu: %02d:%02d\n+XP dan Koin tersimpan" % [
-		title, MatchRules.mode_name(active_mode), placement, kills,
+	var result := "%s\nMode: %s\nPosisi: #%d\nEliminasi: %d\nDampak aksi: %d\nWaktu: %02d:%02d\nMisi dan prestasi diperbarui" % [
+		title, MatchRules.mode_name(active_mode), placement, kills, dealt,
 		int(match_time) / 60, int(match_time) % 60
 	]
 	hud.show_results(result)
@@ -589,13 +607,47 @@ func _update_status() -> void:
 		return
 	var timer_text := "%02d:%02d" % [int(match_time) / 60, int(match_time) % 60]
 	hud.set_status(
-		"%s  •  %s  •  %d/50\n%s\nELIMINASI: %d  •  %s" % [
-			"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count,
+		"%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s" % [
+			"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count, match_target_size,
 			local_player.get_status_text(), kills, timer_text
 		]
 	)
 	if is_instance_valid(safe_zone):
 		hud.update_minimap(local_player.global_position, local_player.team_id, all_actors, safe_zone.current_radius)
+
+
+func _get_loadout_definition(loadout_id: String) -> Dictionary:
+	match loadout_id:
+		"armor-one":
+			return {"id":"armor-one", "name":"Pelindung Dasar", "heal":0.0, "kind":"armor", "value":1.0}
+		"energy-drink":
+			return {"id":"energy-drink", "name":"Minuman Energi", "heal":0.0, "kind":"speed", "value":8.0}
+		_:
+			return {"id":"medical-kit", "name":"Kotak P3K", "heal":60.0, "kind":"heal", "value":60.0}
+
+
+func _on_claim_mission(mission_id: String) -> void:
+	if LocalProfile.claim_mission(profile_data, mission_id):
+		hud.update_profile(profile_data)
+		hud.show_message("Hadiah misi berhasil diklaim!")
+	else:
+		hud.show_message("Misi belum selesai atau sudah diklaim.")
+
+
+func _on_settings_changed(new_settings: Dictionary) -> void:
+	settings_data = new_settings.duplicate(true)
+	LocalSettings.save_data(settings_data)
+	_apply_local_settings(settings_data)
+	hud.show_message("Pengaturan berhasil disimpan di perangkat.")
+
+
+func _apply_local_settings(data: Dictionary) -> void:
+	camera_sensitivity = clampf(float(data.get("camera_sensitivity", 0.004)), 0.0015, 0.009)
+	LocalSettings.apply_audio(data)
+	Engine.max_fps = clampi(int(data.get("target_fps", 45)), 30, 60)
+	if is_instance_valid(sunlight):
+		sunlight.shadow_enabled = int(data.get("graphics_quality", 1)) >= 1
+		sunlight.light_energy = 1.2 if int(data.get("graphics_quality", 1)) >= 2 else 1.0
 
 
 func _material(color: Color) -> StandardMaterial3D:
