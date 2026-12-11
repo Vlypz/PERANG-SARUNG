@@ -9,8 +9,10 @@ signal ultimate_pressed
 signal revive_pressed
 signal item_pressed
 signal vehicle_pressed
-signal start_match(mode: int, bots: bool, character_index: int)
+signal start_match(mode: int, bots: bool, character_index: int, match_size: int, bot_difficulty: int, loadout_id: String)
 signal restart_pressed
+signal mission_claim_requested(mission_id: String)
+signal settings_changed(settings: Dictionary)
 
 const JOYSTICK_SCRIPT = preload("res://scripts/virtual_joystick.gd")
 const MINIMAP_SCRIPT = preload("res://scripts/minimap.gd")
@@ -21,6 +23,9 @@ var _profile_label: Label
 var _bots_check: CheckButton
 var _mode_select: OptionButton
 var _character_select: OptionButton
+var _bot_count_select: OptionButton
+var _difficulty_select: OptionButton
+var _loadout_select: OptionButton
 var _lobby: Control
 var _result_panel: Control
 var _result_label: Label
@@ -28,12 +33,23 @@ var _look_finger: int = -1
 var _last_match_settings: Dictionary = {}
 var _in_match := false
 var _minimap: MatchMiniMap
+var _profile_data: Dictionary = {}
+var _missions_panel: PanelContainer
+var _missions_stack: VBoxContainer
+var _settings_panel: PanelContainer
+var _sensitivity_slider: HSlider
+var _volume_slider: HSlider
+var _graphics_select: OptionButton
+var _achievement_dialog: AcceptDialog
 
 
 func _ready() -> void:
 	_build_hud()
 	_build_lobby()
 	_build_results()
+	_build_missions_panel()
+	_build_settings_panel()
+	_build_achievement_dialog()
 	_show_lobby()
 
 
@@ -70,6 +86,18 @@ func _build_hud() -> void:
 	_message_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38))
 	root.add_child(_message_label)
 
+	_minimap = MINIMAP_SCRIPT.new()
+	_minimap.name = "MatchMiniMap"
+	_minimap.anchor_left = 1.0
+	_minimap.anchor_top = 0.0
+	_minimap.anchor_right = 1.0
+	_minimap.anchor_bottom = 0.0
+	_minimap.offset_left = -190.0
+	_minimap.offset_top = 18.0
+	_minimap.offset_right = -22.0
+	_minimap.offset_bottom = 186.0
+	root.add_child(_minimap)
+
 	_add_action_button(root, "AKSI", -166, -98, -22, -38, func() -> void: action_pressed.emit())
 	_add_action_button(root, "SKILL", -310, -98, -174, -38, func() -> void: skill_pressed.emit())
 	_add_action_button(root, "ULTI", -166, -170, -22, -110, func() -> void: ultimate_pressed.emit())
@@ -102,7 +130,7 @@ func _build_lobby() -> void:
 	add_child(_lobby)
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.055, 0.08, 0.88)
+	shade.color = Color(0.025, 0.055, 0.08, 0.9)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_lobby.add_child(shade)
 
@@ -111,15 +139,19 @@ func _build_lobby() -> void:
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -270
-	panel.offset_top = -278
-	panel.offset_right = 270
-	panel.offset_bottom = 278
+	panel.offset_left = -285
+	panel.offset_top = -340
+	panel.offset_right = 285
+	panel.offset_bottom = 340
 	_lobby.add_child(panel)
 
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_child(scroll)
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 12)
-	panel.add_child(stack)
+	stack.add_theme_constant_override("separation", 7)
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(stack)
 
 	var title := Label.new()
 	title.text = "PERANG SARUNG"
@@ -128,14 +160,14 @@ func _build_lobby() -> void:
 	stack.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "BATTLE ISLAND • V1 OFFLINE"
+	subtitle.text = "BATTLE ISLAND • V1.01 OFFLINE"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 15)
 	stack.add_child(subtitle)
 
 	_profile_label = Label.new()
 	_profile_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_profile_label.add_theme_font_size_override("font_size", 17)
+	_profile_label.add_theme_font_size_override("font_size", 16)
 	stack.add_child(_profile_label)
 
 	var mode_label := Label.new()
@@ -157,21 +189,67 @@ func _build_lobby() -> void:
 	stack.add_child(_character_select)
 
 	_bots_check = CheckButton.new()
-	_bots_check.text = "Isi pertandingan dengan BOT (hingga 50 pemain)"
+	_bots_check.text = "Aktifkan BOT offline"
 	_bots_check.button_pressed = true
 	stack.add_child(_bots_check)
 
+	var bot_count_label := Label.new()
+	bot_count_label.text = "JUMLAH PESERTA (TERMASUK KAMU)"
+	stack.add_child(bot_count_label)
+	_bot_count_select = OptionButton.new()
+	for amount in [12, 24, 36, 50]:
+		_bot_count_select.add_item("%d peserta" % amount)
+	_bot_count_select.select(3)
+	stack.add_child(_bot_count_select)
+
+	var difficulty_label := Label.new()
+	difficulty_label.text = "KESULITAN BOT"
+	stack.add_child(difficulty_label)
+	_difficulty_select = OptionButton.new()
+	_difficulty_select.add_item("Santai")
+	_difficulty_select.add_item("Normal")
+	_difficulty_select.add_item("Tangguh")
+	_difficulty_select.select(1)
+	stack.add_child(_difficulty_select)
+
+	var loadout_label := Label.new()
+	loadout_label.text = "PERLENGKAPAN AWAL"
+	stack.add_child(loadout_label)
+	_loadout_select = OptionButton.new()
+	_loadout_select.add_item("Kotak P3K")
+	_loadout_select.add_item("Pelindung Dasar")
+	_loadout_select.add_item("Minuman Energi")
+	stack.add_child(_loadout_select)
+
 	var note := Label.new()
-	note.text = "Tanpa BOT: latihan solo. Dengan BOT: simulasi pertandingan offline hingga 50 peserta."
+	note.text = "Tanpa BOT = latihan solo. Bot mengisi pertandingan offline sampai jumlah peserta yang dipilih."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(note)
 
 	var start := Button.new()
 	start.text = "MULAI PERTANDINGAN"
-	start.custom_minimum_size = Vector2(0, 58)
+	start.custom_minimum_size = Vector2(0, 52)
 	start.add_theme_font_size_override("font_size", 21)
 	start.pressed.connect(_on_start_pressed)
 	stack.add_child(start)
+
+	var menu_row := HBoxContainer.new()
+	stack.add_child(menu_row)
+	var missions_button := Button.new()
+	missions_button.text = "MISI"
+	missions_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	missions_button.pressed.connect(_show_missions)
+	menu_row.add_child(missions_button)
+	var achievements_button := Button.new()
+	achievements_button.text = "PRESTASI"
+	achievements_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	achievements_button.pressed.connect(_show_achievements)
+	menu_row.add_child(achievements_button)
+	var settings_button := Button.new()
+	settings_button.text = "PENGATURAN"
+	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_button.pressed.connect(_show_settings)
+	menu_row.add_child(settings_button)
 
 
 func _build_results() -> void:
@@ -192,9 +270,9 @@ func _build_results() -> void:
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -250
-	panel.offset_top = -150
+	panel.offset_top = -170
 	panel.offset_right = 250
-	panel.offset_bottom = 150
+	panel.offset_bottom = 170
 	_result_panel.add_child(panel)
 
 	var stack := VBoxContainer.new()
@@ -221,15 +299,132 @@ func _build_results() -> void:
 	stack.add_child(lobby_button)
 
 
+func _build_missions_panel() -> void:
+	_missions_panel = PanelContainer.new()
+	_missions_panel.anchor_left = 0.5
+	_missions_panel.anchor_top = 0.5
+	_missions_panel.anchor_right = 0.5
+	_missions_panel.anchor_bottom = 0.5
+	_missions_panel.offset_left = -245
+	_missions_panel.offset_top = -260
+	_missions_panel.offset_right = 245
+	_missions_panel.offset_bottom = 260
+	_missions_panel.z_index = 50
+	_missions_panel.visible = false
+	add_child(_missions_panel)
+
+	var outer := VBoxContainer.new()
+	_missions_panel.add_child(outer)
+	var heading := Label.new()
+	heading.text = "MISI PERJALANAN"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 24)
+	outer.add_child(heading)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
+	_missions_stack = VBoxContainer.new()
+	_missions_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_missions_stack)
+	var close := Button.new()
+	close.text = "TUTUP"
+	close.pressed.connect(func() -> void: _missions_panel.visible = false)
+	outer.add_child(close)
+
+
+func _build_settings_panel() -> void:
+	_settings_panel = PanelContainer.new()
+	_settings_panel.anchor_left = 0.5
+	_settings_panel.anchor_top = 0.5
+	_settings_panel.anchor_right = 0.5
+	_settings_panel.anchor_bottom = 0.5
+	_settings_panel.offset_left = -235
+	_settings_panel.offset_top = -220
+	_settings_panel.offset_right = 235
+	_settings_panel.offset_bottom = 220
+	_settings_panel.z_index = 60
+	_settings_panel.visible = false
+	add_child(_settings_panel)
+
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 12)
+	_settings_panel.add_child(stack)
+	var title := Label.new()
+	title.text = "PENGATURAN PERMAINAN"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 23)
+	stack.add_child(title)
+
+	var sensitivity_label := Label.new()
+	sensitivity_label.text = "Sensitivitas kamera"
+	stack.add_child(sensitivity_label)
+	_sensitivity_slider = HSlider.new()
+	_sensitivity_slider.min_value = 0.0015
+	_sensitivity_slider.max_value = 0.009
+	_sensitivity_slider.step = 0.0005
+	_sensitivity_slider.value = 0.004
+	stack.add_child(_sensitivity_slider)
+
+	var volume_label := Label.new()
+	volume_label.text = "Volume utama"
+	stack.add_child(volume_label)
+	_volume_slider = HSlider.new()
+	_volume_slider.min_value = 0
+	_volume_slider.max_value = 100
+	_volume_slider.step = 5
+	_volume_slider.value = 75
+	stack.add_child(_volume_slider)
+
+	var quality_label := Label.new()
+	quality_label.text = "Kualitas grafis"
+	stack.add_child(quality_label)
+	_graphics_select = OptionButton.new()
+	_graphics_select.add_item("Hemat baterai (30 FPS)")
+	_graphics_select.add_item("Seimbang (45 FPS)")
+	_graphics_select.add_item("Tinggi (60 FPS)")
+	_graphics_select.select(1)
+	stack.add_child(_graphics_select)
+
+	var actions := HBoxContainer.new()
+	stack.add_child(actions)
+	var save := Button.new()
+	save.text = "SIMPAN"
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.pressed.connect(_save_settings)
+	actions.add_child(save)
+	var cancel := Button.new()
+	cancel.text = "BATAL"
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.pressed.connect(func() -> void: _settings_panel.visible = false)
+	actions.add_child(cancel)
+
+
+func _build_achievement_dialog() -> void:
+	_achievement_dialog = AcceptDialog.new()
+	_achievement_dialog.title = "PRESTASI"
+	_achievement_dialog.dialog_text = "Belum ada pencapaian."
+	add_child(_achievement_dialog)
+
+
 func _on_start_pressed() -> void:
 	var mode := _mode_select.selected
 	var bots := _bots_check.button_pressed
 	var character_index := _character_select.selected
-	_last_match_settings = {"mode":mode, "bots":bots, "character":character_index}
+	var match_size := [12, 24, 36, 50][_bot_count_select.selected]
+	var difficulty := _difficulty_select.selected
+	var loadout_id := ["medical-kit", "armor-one", "energy-drink"][_loadout_select.selected]
+	if not bots:
+		match_size = 1
+	_last_match_settings = {
+		"mode":mode, "bots":bots, "character":character_index,
+		"match_size":match_size, "difficulty":difficulty, "loadout":loadout_id
+	}
 	_lobby.visible = false
 	_result_panel.visible = false
+	_missions_panel.visible = false
+	_settings_panel.visible = false
 	_in_match = true
-	start_match.emit(mode, bots, character_index)
+	start_match.emit(mode, bots, character_index, match_size, difficulty, loadout_id)
 
 
 func _show_lobby() -> void:
@@ -238,14 +433,94 @@ func _show_lobby() -> void:
 		_lobby.visible = true
 	if is_instance_valid(_result_panel):
 		_result_panel.visible = false
+	if is_instance_valid(_missions_panel):
+		_missions_panel.visible = false
+	if is_instance_valid(_settings_panel):
+		_settings_panel.visible = false
 
 
 func update_profile(data: Dictionary) -> void:
+	_profile_data = data.duplicate(true)
 	if is_instance_valid(_profile_label):
-		_profile_label.text = "LEVEL %d  •  XP %d  •  KOIN %d  •  MENANG %d" % [
+		_profile_label.text = "LEVEL %d  •  XP %d  •  KOIN %d  •  MENANG %d  •  MAIN %d" % [
 			int(data.get("level", 1)), int(data.get("xp", 0)),
-			int(data.get("coins", 0)), int(data.get("wins", 0))
+			int(data.get("coins", 0)), int(data.get("wins", 0)), int(data.get("matches", 0))
 		]
+	_refresh_missions()
+
+
+func _refresh_missions() -> void:
+	if not is_instance_valid(_missions_stack):
+		return
+	for child in _missions_stack.get_children():
+		_missions_stack.remove_child(child)
+		child.queue_free()
+	ProgressionSystem.ensure_profile(_profile_data)
+	for mission in _profile_data["missions"]:
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 3)
+		_missions_stack.add_child(card)
+		var title := Label.new()
+		title.text = "%s — %d/%d" % [
+			str(mission.get("title", "Misi")),
+			int(mission.get("progress", 0)), int(mission.get("target", 1))
+		]
+		title.add_theme_font_size_override("font_size", 17)
+		card.add_child(title)
+		var detail := Label.new()
+		detail.text = "%s\nHadiah: %d XP + %d koin" % [
+			str(mission.get("description", "")),
+			int(mission.get("reward_xp", 0)), int(mission.get("reward_coins", 0))
+		]
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(detail)
+		var claim := Button.new()
+		if bool(mission.get("claimed", false)):
+			claim.text = "SUDAH DIKLAIM"
+			claim.disabled = true
+		elif int(mission.get("progress", 0)) >= int(mission.get("target", 1)):
+			claim.text = "KLAIM HADIAH"
+			var mission_id := str(mission.get("id", ""))
+			claim.pressed.connect(func() -> void: mission_claim_requested.emit(mission_id))
+		else:
+			claim.text = "BELUM SELESAI"
+			claim.disabled = true
+		card.add_child(claim)
+
+
+func _show_missions() -> void:
+	_refresh_missions()
+	_missions_panel.visible = true
+
+
+func _show_achievements() -> void:
+	_achievement_dialog.dialog_text = ProgressionSystem.achievement_summary(_profile_data)
+	_achievement_dialog.popup_centered(Vector2i(500, 560))
+
+
+func _show_settings() -> void:
+	_settings_panel.visible = true
+
+
+func set_settings(settings: Dictionary) -> void:
+	if is_instance_valid(_sensitivity_slider):
+		_sensitivity_slider.value = float(settings.get("camera_sensitivity", 0.004))
+	if is_instance_valid(_volume_slider):
+		_volume_slider.value = float(settings.get("master_volume", 0.75)) * 100.0
+	if is_instance_valid(_graphics_select):
+		_graphics_select.select(clampi(int(settings.get("graphics_quality", 1)), 0, 2))
+
+
+func _save_settings() -> void:
+	var fps_values := [30, 45, 60]
+	var settings := {
+		"camera_sensitivity":_sensitivity_slider.value,
+		"master_volume":_volume_slider.value / 100.0,
+		"graphics_quality":_graphics_select.selected,
+		"target_fps":fps_values[_graphics_select.selected]
+	}
+	settings_changed.emit(settings)
+	_settings_panel.visible = false
 
 
 func set_status(value: String) -> void:
