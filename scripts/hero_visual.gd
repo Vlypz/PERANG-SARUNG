@@ -23,6 +23,7 @@ var _action_timer: float = 0.0
 var _skill_timer: float = 0.0
 var _ultimate_timer: float = 0.0
 var _hit_timer: float = 0.0
+var _talk_timer: float = 0.0
 var _built: bool = false
 var _uses_blender_model: bool = false
 var _imported_model: Node3D
@@ -184,7 +185,7 @@ func _load_blender_model(profile: Dictionary) -> bool:
 	instance.name = "BlenderHero_" + hero_id
 	_rig_root.add_child(instance)
 	_skeleton = _find_skeleton(instance)
-	if _skeleton == null or _skeleton.get_bone_count() < 18:
+	if _skeleton == null or _skeleton.get_bone_count() < 23:
 		instance.queue_free()
 		_skeleton = null
 		return false
@@ -260,6 +261,8 @@ func _update_imported_animation(planar_speed: float, life_state: int) -> void:
 		desired = "SarungAction"
 	elif _hit_timer > 0.0:
 		desired = "Hit"
+	elif _talk_timer > 0.0:
+		desired = "Talk"
 	elif planar_speed > 0.22:
 		desired = "Run"
 	if desired in ["SarungAction", "Skill", "Ultimate", "Hit"]:
@@ -352,8 +355,12 @@ func play_hit_reaction() -> void:
 	_hit_timer = 0.35
 
 
+func play_talk_animation(duration: float = 1.0) -> void:
+	_talk_timer = maxf(0.2, duration)
+
+
 func is_animation_active() -> bool:
-	return _action_timer > 0.0 or _skill_timer > 0.0 or _ultimate_timer > 0.0 or _hit_timer > 0.0
+	return _action_timer > 0.0 or _skill_timer > 0.0 or _ultimate_timer > 0.0 or _hit_timer > 0.0 or _talk_timer > 0.0
 
 
 func _process(delta: float) -> void:
@@ -363,6 +370,7 @@ func _process(delta: float) -> void:
 	_skill_timer = maxf(0.0, _skill_timer - delta)
 	_ultimate_timer = maxf(0.0, _ultimate_timer - delta)
 	_hit_timer = maxf(0.0, _hit_timer - delta)
+	_talk_timer = maxf(0.0, _talk_timer - delta)
 
 	var actor := get_parent()
 	var planar_speed := 0.0
