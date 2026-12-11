@@ -6,6 +6,8 @@ const HUD_SCRIPT = preload("res://scripts/mobile_hud.gd")
 const LOOT_SCRIPT = preload("res://scripts/loot_pickup.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle_actor.gd")
 const AUDIO_SCRIPT = preload("res://scripts/procedural_audio.gd")
+const WORLD_ASSETS = preload("res://scripts/world_asset_library.gd")
+const GRASS_SHADER = preload("res://shaders/wind_grass.gdshader")
 
 var local_player: PlayerActor
 var all_actors: Array[PlayerActor] = []
@@ -34,6 +36,9 @@ var profile_data: Dictionary = {}
 var selected_character: Dictionary = {}
 var _selected_character_index: int = 0
 var _district_markers: Array[Label3D] = []
+var _building_asset_index: int = 0
+var _grass_material: ShaderMaterial
+var _grass_instance: MultiMeshInstance3D
 
 
 func _ready() -> void:
@@ -46,6 +51,9 @@ func _ready() -> void:
 	_apply_local_settings(settings_data)
 	_build_nusantara_map()
 	_build_map_details()
+	_build_imported_vegetation()
+	_build_road_asset_props()
+	_build_dynamic_grass()
 	_spawn_vehicles()
 	_build_camera()
 	_build_hud()
@@ -54,6 +62,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_grass_reaction()
 	if not match_started or match_finished:
 		return
 	match_time += delta
@@ -69,11 +78,15 @@ func _process(delta: float) -> void:
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.46, 0.69, 0.82)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	var sky_material := PanoramaSkyMaterial.new()
+	sky_material.panorama = load("res://assets/world/sky/kloppenheim_02_puresky_2k.hdr") as Texture2D
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_color = Color(0.78, 0.82, 0.86)
-	environment.ambient_light_energy = 0.9
+	environment.ambient_light_energy = 0.95
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.62, 0.75, 0.79)
 	environment.fog_density = 0.0008
@@ -108,7 +121,11 @@ func _build_nusantara_map() -> void:
 	for i in range(8):
 		var x := 45.0 + float(i % 4) * 19.0
 		var z := -105.0 + float(i / 4) * 22.0
-		_add_building(Vector3(x, 0, z), Vector3(13, randf_range(7, 11), 13), Color(0.66, 0.71, 0.72))
+		_add_building(Vector3(x, 0, z), Vector3(13, randf_range(7, 11), 13), Color(0.66, 0.71, 0.72), true)
+	for i in range(8):
+		var x := 39.0 + float(i % 4) * 20.0
+		var z := -57.0 + float(i / 4) * 17.0
+		_add_building(Vector3(x, 0, z), Vector3(13, 8.0 + float(i % 3), 13), Color(0.62, 0.68, 0.7), true)
 	_add_market_stalls(Vector3(-12, 0, -70))
 
 	# Rice fields, plantation and village details.
@@ -125,7 +142,7 @@ func _build_nusantara_map() -> void:
 
 	# Industrial zone — south-east.
 	for i in range(5):
-		_add_building(Vector3(75 + i * 18, 0, 75), Vector3(15, 8, 18), Color(0.48, 0.52, 0.55))
+		_add_building(Vector3(75 + i * 18, 0, 75), Vector3(15, 8, 18), Color(0.48, 0.52, 0.55), true)
 	_add_cylinder_prop(Vector3(125, 0, 105), 5.0, 12.0, Color(0.55, 0.58, 0.6))
 	_add_cylinder_prop(Vector3(140, 0, 105), 5.0, 12.0, Color(0.55, 0.58, 0.6))
 
@@ -141,6 +158,19 @@ func _build_nusantara_map() -> void:
 	_add_district_marker("SAWAH HIJAU", Vector3(-122, 4, -135))
 	_add_district_marker("HUTAN TROPIS", Vector3(110, 4, 83))
 	_add_district_marker("KAWASAN INDUSTRI", Vector3(106, 5, 65))
+	_add_city_plaza()
+
+
+func _add_city_plaza() -> void:
+ var plaza := MeshInstance3D.new()
+ plaza.name = "KotaConcretePlaza"
+ var mesh := PlaneMesh.new()
+ mesh.size = Vector2(58.0, 42.0)
+ plaza.mesh = mesh
+ plaza.position = Vector3(78.0, -0.018, -74.0)
+ var material := WORLD_ASSETS.make_pbr_material("concrete", 4.0)
+ plaza.material_override = material if material != null else _material(Color(0.48, 0.5, 0.49))
+ add_child(plaza)
 
 
 func _build_map_details() -> void:
@@ -359,7 +389,12 @@ func _add_ground(at: Vector3, dimensions: Vector3, color: Color, object_name: St
 	var box := BoxMesh.new()
 	box.size = dimensions
 	mesh_node.mesh = box
-	mesh_node.material_override = _material(color)
+	var ground_material: StandardMaterial3D = null
+	if object_name == "Pulau Nusantara" or object_name == "Sawah":
+		ground_material = WORLD_ASSETS.make_pbr_material("grass", 13.0)
+	elif object_name == "Pantai" or object_name == "Hutan":
+		ground_material = WORLD_ASSETS.make_pbr_material("ground", 5.0)
+	mesh_node.material_override = ground_material if ground_material != null else _material(color)
 	body.add_child(mesh_node)
 	add_child(body)
 
@@ -370,91 +405,129 @@ func _add_road(at: Vector3, dimensions: Vector3) -> void:
 	mesh.size = dimensions
 	road.mesh = mesh
 	road.position = at
-	road.material_override = _material(Color(0.25, 0.28, 0.29))
+	var road_kind := "road" if maxf(dimensions.x, dimensions.z) > 100.0 else "asphalt"
+	var road_material := WORLD_ASSETS.make_pbr_material(road_kind, 7.0)
+	road.material_override = road_material if road_material != null else _material(Color(0.25, 0.28, 0.29))
 	add_child(road)
 
 
-func _add_building(at: Vector3, dimensions: Vector3, color: Color) -> void:
-	var body := StaticBody3D.new()
-	body.position = at + Vector3(0, dimensions.y * 0.5, 0)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = dimensions
-	collision.shape = shape
-	body.add_child(collision)
-	var mesh_node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	mesh_node.mesh = mesh
-	mesh_node.material_override = _material(color)
-	body.add_child(mesh_node)
-	var roof := MeshInstance3D.new()
-	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(dimensions.x + 0.8, 0.5, dimensions.z + 0.8)
-	roof.mesh = roof_mesh
-	roof.position.y = dimensions.y * 0.5 + 0.25
-	roof.material_override = _material(Color(0.35, 0.2, 0.14))
-	body.add_child(roof)
+func _add_building(at: Vector3, dimensions: Vector3, color: Color, use_imported_asset: bool = false) -> void:
+ var body := StaticBody3D.new()
+ body.position = at + Vector3(0, dimensions.y * 0.5, 0)
+ var collision := CollisionShape3D.new()
+ var shape := BoxShape3D.new()
+ shape.size = dimensions
+ collision.shape = shape
+ body.add_child(collision)
+ add_child(body)
+ if use_imported_asset:
+  body.add_to_group("imported_city_buildings")
+  var imported := WORLD_ASSETS.spawn_model(body, WORLD_ASSETS.building_path(_building_asset_index), Vector3.ZERO, 1.0)
+  _building_asset_index += 1
+  if imported != null:
+   _fit_imported_model(imported, dimensions)
+  else:
+   _add_procedural_building_visual(body, dimensions, color)
+ else:
+  _add_procedural_building_visual(body, dimensions, color)
 
-	# Facade details make every generated building readable at gameplay distance.
-	var facade_z := -dimensions.z * 0.5 - 0.045
-	var door_height := minf(2.15, dimensions.y * 0.48)
-	var door := MeshInstance3D.new()
-	var door_mesh := BoxMesh.new()
-	door_mesh.size = Vector3(minf(1.35, dimensions.x * 0.22), door_height, 0.075)
-	door.mesh = door_mesh
-	door.position = Vector3(0.0, -dimensions.y * 0.5 + door_height * 0.5, facade_z)
-	door.material_override = _material(Color(0.28, 0.16, 0.1))
-	body.add_child(door)
-	var window_width := minf(1.65, dimensions.x * 0.2)
-	var window_height := minf(1.2, dimensions.y * 0.22)
-	for side in [-1.0, 1.0]:
-		var window := MeshInstance3D.new()
-		var window_mesh := BoxMesh.new()
-		window_mesh.size = Vector3(window_width, window_height, 0.07)
-		window.mesh = window_mesh
-		window.position = Vector3(side * dimensions.x * 0.27, dimensions.y * 0.12, facade_z)
-		window.material_override = _material(Color(0.18, 0.39, 0.48))
-		body.add_child(window)
-		var sill := MeshInstance3D.new()
-		var sill_mesh := BoxMesh.new()
-		sill_mesh.size = Vector3(window_width + 0.16, 0.12, 0.14)
-		sill.mesh = sill_mesh
-		sill.position = window.position + Vector3(0.0, -window_height * 0.5 - 0.07, 0.015)
-		sill.material_override = _material(Color(0.78, 0.7, 0.55))
-		body.add_child(sill)
-	# Second-floor windows, sunshades and AC housings make town buildings less flat.
-	if dimensions.y > 6.5:
-		for side in [-1.0, 1.0]:
-			var upper_window := MeshInstance3D.new()
-			var upper_mesh := BoxMesh.new()
-			upper_mesh.size = Vector3(window_width * 0.88, window_height * 0.82, 0.075)
-			upper_window.mesh = upper_mesh
-			upper_window.position = Vector3(side * dimensions.x * 0.27, dimensions.y * 0.32, facade_z)
-			upper_window.material_override = _material(Color(0.12, 0.3, 0.39))
-			body.add_child(upper_window)
-			var awning := MeshInstance3D.new()
-			var awning_mesh := BoxMesh.new()
-			awning_mesh.size = Vector3(window_width + 0.3, 0.12, 0.52)
-			awning.mesh = awning_mesh
-			awning.position = upper_window.position + Vector3(0.0, window_height * 0.5 + 0.12, 0.2)
-			awning.material_override = _material(Color(0.34, 0.23, 0.16))
-			body.add_child(awning)
-		var ac_unit := MeshInstance3D.new()
-		var ac_mesh := BoxMesh.new()
-		ac_mesh.size = Vector3(1.15, 0.48, 0.42)
-		ac_unit.mesh = ac_mesh
-		ac_unit.position = Vector3(dimensions.x * 0.38, dimensions.y * 0.16, facade_z - 0.28)
-		ac_unit.material_override = _material(Color(0.76, 0.79, 0.78))
-		body.add_child(ac_unit)
-		var ac_vent := MeshInstance3D.new()
-		var vent_mesh := BoxMesh.new()
-		vent_mesh.size = Vector3(0.68, 0.24, 0.035)
-		ac_vent.mesh = vent_mesh
-		ac_vent.position = ac_unit.position + Vector3(0.0, 0.0, -0.23)
-		ac_vent.material_override = _material(Color(0.18, 0.22, 0.23))
-		body.add_child(ac_vent)
-	add_child(body)
+
+func _add_procedural_building_visual(body: StaticBody3D, dimensions: Vector3, color: Color) -> void:
+ var mesh_node := MeshInstance3D.new()
+ var mesh := BoxMesh.new()
+ mesh.size = dimensions
+ mesh_node.mesh = mesh
+ var wall_material := WORLD_ASSETS.make_pbr_material("bricks" if dimensions.y < 6.5 else "concrete", 2.0)
+ mesh_node.material_override = wall_material if wall_material != null else _material(color)
+ body.add_child(mesh_node)
+ var roof := MeshInstance3D.new()
+ var roof_mesh := BoxMesh.new()
+ roof_mesh.size = Vector3(dimensions.x + 0.8, 0.5, dimensions.z + 0.8)
+ roof.mesh = roof_mesh
+ roof.position.y = dimensions.y * 0.5 + 0.25
+ var roof_material := WORLD_ASSETS.make_pbr_material("metal", 1.4)
+ roof.material_override = roof_material if roof_material != null else _material(Color(0.35, 0.2, 0.14))
+ body.add_child(roof)
+ var facade_z := -dimensions.z * 0.5 - 0.045
+ var door_height := minf(2.15, dimensions.y * 0.48)
+ var door := MeshInstance3D.new()
+ var door_mesh := BoxMesh.new()
+ door_mesh.size = Vector3(minf(1.35, dimensions.x * 0.22), door_height, 0.075)
+ door.mesh = door_mesh
+ door.position = Vector3(0.0, -dimensions.y * 0.5 + door_height * 0.5, facade_z)
+ door.material_override = _material(Color(0.22, 0.13, 0.09))
+ body.add_child(door)
+ var window_width := minf(1.65, dimensions.x * 0.2)
+ var window_height := minf(1.2, dimensions.y * 0.22)
+ for side in [-1.0, 1.0]:
+  var window := MeshInstance3D.new()
+  var window_mesh := BoxMesh.new()
+  window_mesh.size = Vector3(window_width, window_height, 0.07)
+  window.mesh = window_mesh
+  window.position = Vector3(side * dimensions.x * 0.27, dimensions.y * 0.12, facade_z)
+  window.material_override = _material(Color(0.12, 0.32, 0.42))
+  body.add_child(window)
+  var sill := MeshInstance3D.new()
+  var sill_mesh := BoxMesh.new()
+  sill_mesh.size = Vector3(window_width + 0.16, 0.12, 0.14)
+  sill.mesh = sill_mesh
+  sill.position = window.position + Vector3(0.0, -window_height * 0.5 - 0.07, 0.015)
+  sill.material_override = _material(Color(0.78, 0.7, 0.55))
+  body.add_child(sill)
+ if dimensions.y > 6.5:
+  for side in [-1.0, 1.0]:
+   var upper_window := MeshInstance3D.new()
+   var upper_mesh := BoxMesh.new()
+   upper_mesh.size = Vector3(window_width * 0.88, window_height * 0.82, 0.075)
+   upper_window.mesh = upper_mesh
+   upper_window.position = Vector3(side * dimensions.x * 0.27, dimensions.y * 0.32, facade_z)
+   upper_window.material_override = _material(Color(0.12, 0.3, 0.39))
+   body.add_child(upper_window)
+   var awning := MeshInstance3D.new()
+   var awning_mesh := BoxMesh.new()
+   awning_mesh.size = Vector3(window_width + 0.3, 0.12, 0.52)
+   awning.mesh = awning_mesh
+   awning.position = upper_window.position + Vector3(0.0, window_height * 0.5 + 0.12, 0.2)
+   awning.material_override = _material(Color(0.34, 0.23, 0.16))
+   body.add_child(awning)
+
+
+func _fit_imported_model(model: Node3D, target_size: Vector3) -> void:
+ var points: Array[Vector3] = []
+ _collect_asset_bounds(model, model, points)
+ if points.is_empty():
+  model.scale = Vector3.ONE * 0.85
+  return
+ var minimum := points[0]
+ var maximum := points[0]
+ for point in points:
+  minimum = minimum.min(point)
+  maximum = maximum.max(point)
+ var extent := maximum - minimum
+ var factor := minf(target_size.x / maxf(extent.x, 0.01), minf(target_size.y / maxf(extent.y, 0.01), target_size.z / maxf(extent.z, 0.01))) * 0.96
+ model.scale = Vector3.ONE * factor
+ model.position.y = -target_size.y * 0.5 - minimum.y * factor
+
+
+func _collect_asset_bounds(root: Node3D, current: Node, points: Array[Vector3]) -> void:
+ if current is VisualInstance3D:
+  var visual := current as VisualInstance3D
+  var bounds := visual.get_aabb()
+  var relative := root.global_transform.affine_inverse() * visual.global_transform
+  var corners := [
+   bounds.position,
+   bounds.position + Vector3(bounds.size.x, 0.0, 0.0),
+   bounds.position + Vector3(0.0, bounds.size.y, 0.0),
+   bounds.position + Vector3(0.0, 0.0, bounds.size.z),
+   bounds.position + Vector3(bounds.size.x, bounds.size.y, 0.0),
+   bounds.position + Vector3(bounds.size.x, 0.0, bounds.size.z),
+   bounds.position + Vector3(0.0, bounds.size.y, bounds.size.z),
+   bounds.position + bounds.size
+  ]
+  for corner in corners:
+   points.append(relative * corner)
+ for child in current.get_children():
+  _collect_asset_bounds(root, child, points)
 
 
 func _add_house(at: Vector3, wall_color: Color, has_veranda: bool) -> void:
@@ -558,7 +631,8 @@ func _add_cylinder_prop(at: Vector3, radius: float, height: float, color: Color)
 	mesh.height = height
 	prop.mesh = mesh
 	prop.position = at + Vector3(0, height * 0.5, 0)
-	prop.material_override = _material(color)
+	var industrial_material := WORLD_ASSETS.make_pbr_material("metal", 1.4)
+	prop.material_override = industrial_material if industrial_material != null else _material(color)
 	add_child(prop)
 
 
@@ -581,6 +655,116 @@ func _add_district_marker(label_text: String, at: Vector3) -> void:
 	label.modulate = Color(1.0, 0.92, 0.66)
 	add_child(label)
 	_district_markers.append(label)
+
+
+func _build_imported_vegetation() -> void:
+ var vegetation_ids := WORLD_ASSETS.VEGETATION_NAMES
+ for index in range(56):
+  var region := index % 3
+  var at := Vector3.ZERO
+  if region == 0:
+   at = Vector3(randf_range(77.0, 148.0), 0.0, randf_range(52.0, 130.0))
+  elif region == 1:
+   at = Vector3(randf_range(-154.0, -77.0), 0.0, randf_range(-150.0, -88.0))
+  else:
+   at = Vector3(randf_range(-145.0, 142.0), 0.0, randf_range(112.0, 142.0))
+  var name := str(vegetation_ids[index % vegetation_ids.size()])
+  var scale_value := randf_range(0.72, 1.18)
+  if name in ["Tree", "Pine", "Twisted Tree", "Dead Tree"]:
+   scale_value = randf_range(0.9, 1.28)
+  WORLD_ASSETS.spawn_model(self, WORLD_ASSETS.vegetation_path(name), at, scale_value, randf_range(0.0, TAU))
+
+
+func _build_road_asset_props() -> void:
+ var props := [
+  ["light-square.glb", Vector3(-8.0, 0.0, -26.0), 1.2],
+  ["light-square-cross.glb", Vector3(8.0, 0.0, -30.0), 1.1],
+  ["light-curved.glb", Vector3(-63.0, 0.0, 36.0), 1.0],
+  ["light-curved-double.glb", Vector3(66.0, 0.0, 34.0), 1.0],
+  ["sign-highway.glb", Vector3(12.0, 0.0, -16.0), 1.3],
+  ["sign-highway-wide.glb", Vector3(16.0, 0.0, 8.0), 1.1],
+  ["road-crossing.glb", Vector3(0.0, 0.02, -28.0), 1.0],
+  ["construction-barrier.glb", Vector3(112.0, 0.0, 64.0), 1.1],
+  ["construction-cone.glb", Vector3(108.0, 0.0, 68.0), 1.2],
+  ["construction-cone.glb", Vector3(116.0, 0.0, 68.0), 1.2],
+  ["construction-light.glb", Vector3(122.0, 0.0, 62.0), 1.0],
+  ["bridge-pillar.glb", Vector3(-47.0, 0.0, 43.0), 1.0]
+ ]
+ for entry in props:
+  var key := str(entry[0]).trim_suffix(".glb")
+  WORLD_ASSETS.spawn_model(self, WORLD_ASSETS.road_path(key), entry[1], float(entry[2]))
+
+
+func _build_dynamic_grass() -> void:
+ var vertices := PackedVector3Array([
+  Vector3(-0.07, 0.0, 0.0), Vector3(0.07, 0.0, 0.0),
+  Vector3(-0.052, 0.48, 0.0), Vector3(0.052, 0.48, 0.0),
+  Vector3(-0.004, 1.02, 0.0), Vector3(0.004, 1.02, 0.0)
+ ])
+ var normals := PackedVector3Array()
+ for vertex in vertices:
+  normals.append(Vector3(0.0, 0.0, 1.0))
+ var uvs := PackedVector2Array([
+  Vector2(0.0, 0.0), Vector2(1.0, 0.0),
+  Vector2(0.0, 0.48), Vector2(1.0, 0.48),
+  Vector2(0.48, 1.0), Vector2(0.52, 1.0)
+ ])
+ var indices := PackedInt32Array([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5])
+ var arrays := []
+ arrays.resize(Mesh.ARRAY_MAX)
+ arrays[Mesh.ARRAY_VERTEX] = vertices
+ arrays[Mesh.ARRAY_NORMAL] = normals
+ arrays[Mesh.ARRAY_TEX_UV] = uvs
+ arrays[Mesh.ARRAY_INDEX] = indices
+ var blade_mesh := ArrayMesh.new()
+ blade_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+ var multi := MultiMesh.new()
+ multi.transform_format = MultiMesh.TRANSFORM_3D
+ multi.mesh = blade_mesh
+ multi.instance_count = 2800
+ for index in range(multi.instance_count):
+  var zone := index % 3
+  var position := Vector3.ZERO
+  if zone == 0:
+   position = Vector3(randf_range(76.0, 151.0), 0.0, randf_range(48.0, 132.0))
+  elif zone == 1:
+   position = Vector3(randf_range(-157.0, -75.0), 0.0, randf_range(-154.0, -86.0))
+  else:
+   position = Vector3(randf_range(-148.0, 148.0), 0.0, randf_range(110.0, 144.0))
+  if absf(position.x) < 9.0:
+   position.x += 13.0
+  var width := randf_range(0.72, 1.2)
+  var height := randf_range(0.72, 1.35)
+  var basis := Basis(Vector3.UP, randf_range(0.0, TAU)).scaled(Vector3(width, height, width))
+  multi.set_instance_transform(index, Transform3D(basis, position))
+ _grass_instance = MultiMeshInstance3D.new()
+ _grass_instance.name = "DynamicGrass"
+ _grass_instance.multimesh = multi
+ _grass_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ _grass_material = ShaderMaterial.new()
+ _grass_material.shader = GRASS_SHADER
+ _grass_material.set_shader_parameter("grass_albedo", WORLD_ASSETS.load_pbr_texture("res://assets/world/materials/Grass004/Grass004_2K-JPG_Color.pbrdata"))
+ _grass_material.set_shader_parameter("grass_normal", WORLD_ASSETS.load_pbr_texture("res://assets/world/materials/Grass004/Grass004_2K-JPG_NormalGL.pbrdata"))
+ _grass_material.set_shader_parameter("grass_roughness", WORLD_ASSETS.load_pbr_texture("res://assets/world/materials/Grass004/Grass004_2K-JPG_Roughness.pbrdata"))
+ _grass_material.set_shader_parameter("wind_strength", 0.12)
+ _grass_material.set_shader_parameter("wind_speed", 1.35)
+ _grass_instance.material_override = _grass_material
+ add_child(_grass_instance)
+
+
+func _update_grass_reaction() -> void:
+ if _grass_material == null:
+  return
+ _grass_material.set_shader_parameter("wind_strength", 0.10 + 0.045 * sin(Time.get_ticks_msec() * 0.00017))
+ if not match_started or not is_instance_valid(local_player) or local_player.life_state != PlayerActor.LifeState.ALIVE:
+  _grass_material.set_shader_parameter("player_position", Vector3(10000.0, 0.0, 10000.0))
+  _grass_material.set_shader_parameter("footstep_strength", 0.0)
+  return
+ var speed := Vector2(local_player.velocity.x, local_player.velocity.z).length()
+ var moving := speed > 0.45 and local_player.is_on_floor()
+ var stride := 0.55 + 0.45 * sin(match_time * 13.0)
+ _grass_material.set_shader_parameter("player_position", local_player.global_position)
+ _grass_material.set_shader_parameter("footstep_strength", clampf(speed / 5.5, 0.0, 1.0) * stride if moving else 0.0)
 
 
 func _build_camera() -> void:

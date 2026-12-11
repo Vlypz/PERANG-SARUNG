@@ -173,11 +173,13 @@ def animations(rig):
 def build_hero(hero):
     hero_id,name,role,primary,sarong_col,accent_col,hair_col,skin_col,style,gear=hero
     new_collection(hero_id); rig=make_rig(hero_id)
-    skin=mat("Skin",skin_col,roughness=.73)
+    skin=mat("Skin",skin_col,roughness=.57)
     skin_bs=skin.node_tree.nodes.get("Principled BSDF")
     if skin_bs and "Subsurface Weight" in skin_bs.inputs:
-        skin_bs.inputs["Subsurface Weight"].default_value=.12
-        skin_bs.inputs["Subsurface Radius"].default_value=(1.0,.42,.22)
+        skin_bs.inputs["Subsurface Weight"].default_value=.2
+        skin_bs.inputs["Subsurface Radius"].default_value=(1.0,.48,.3)
+    if skin_bs and "Specular IOR Level" in skin_bs.inputs:
+        skin_bs.inputs["Specular IOR Level"].default_value=.32
     top=woven_mat("Top_Cloth",primary,.78)
     sarong=woven_mat("Sarong_Cloth",sarong_col,.86); accent=mat("Embroidery",accent_col,.12,.48)
     hair_m=mat("Hair",hair_col,roughness=.9); pants=woven_mat("Trousers",(.075,.095,.12),.87)
@@ -185,7 +187,13 @@ def build_hero(hero):
     sphere("Torso_Main",(0,0,1.55),(.345,.235,.43),"chest",top); sphere("Lower_Torso",(0,0,1.27),(.30,.21,.22),"spine",top)
     sphere("Chest_Panel",(0,-.205,1.57),(.235,.045,.23),"chest",top); sphere("Neck",(0,0,1.94),(.12,.12,.16),"neck",skin)
     ring("Collar_Piping",(0,0,1.85),.14,.022,"chest",accent); ring("Shirt_Hem",(0,0,1.20),.285,.018,"spine",accent)
-    sphere("Face",(0,-.005,2.12),(.235,.205,.275),"head",skin)
+    sphere("Face",(0,-.005,2.12),(.235,.205,.275),"head",skin,segments=40,rings=28)
+    sphere("Nose_Bridge",(0,-.188,2.145),(.032,.035,.095),"head",skin,segments=24,rings=16)
+    for side in (-1,1):
+        sphere("Cheek",(side*.125,-.155,2.055),(.075,.035,.062),"head",skin,segments=20,rings=12)
+        sphere("Lower_Eyelid",(side*.078,-.203,2.128),(.043,.012,.012),"head",skin,segments=16,rings=8)
+        sphere("Nostril",(side*.022,-.258,2.075),(.012,.008,.009),"head",dark,segments=12,rings=8)
+    sphere("Lower_Lip",(0,-.211,2.012),(.052,.013,.012),"jaw",mat("Lip_Tone",(.32,.12,.105),roughness=.62),segments=20,rings=12)
     eye=mat("Eye_Dark",(.018,.014,.012),roughness=.35)
     for s in (-1,1):
         sphere("Ear",(s*.235,0,2.12),(.055,.075,.09),"head",skin)

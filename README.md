@@ -1,11 +1,11 @@
-# PERANG SARUNG — V1.04 Android Debug
+# PERANG SARUNG — V1.05 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
 **App version:** 1.04 · **Build type:** Debug · **Game mode:** Offline bot match
 
 PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale titles are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
 
-## V1.04 — character motion, gameplay and world pass
+## V1.05 — character motion, gameplay and world pass
 
 ### 1. Character models and animation
 - Twelve separate Blender-generated hero models with 23-bone armatures, skinned meshes, facial geometry and distinct outfits.
@@ -37,6 +37,17 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 - Character victory animation is played on a match win.
 - Jump, landing, sprint, revive and vehicle sounds are connected to gameplay events.
 
+## V1.05 — environment, characters and mobile presentation
+
+- Android launches in landscape orientation. Running the project with Godot Play still starts its configured main scene; the first visible game screen is the lobby, and the match waits for the Start button.
+- 26 vegetation GLBs, 21 city building GLBs and 72 road/traffic prop GLBs from a pinned GitHub source commit are imported. 21 of the buildings replace the city/industrial blockout buildings, with collision volumes retained.
+- Seven 2K PBR surface sets are used for terrain, fields, asphalt, brick, concrete, road surfaces and industrial metal. Verified JPEG PBR maps retain their original compressed bytes in runtime data files and are decoded to 512px on mobile / 1024px on desktop to limit texture memory.
+- The 2K HDR sky provides environment lighting. Imported trees, bushes, ferns, flowers, rocks and plants are distributed over forest, farm and coast districts.
+- A 2,800-instance grass field bends continuously with wind and reacts around the moving grounded player using a GPU vertex shader. It is a visual deformation effect, not a physical vegetation simulation.
+- The mobile HUD uses rounded dark-glass panels and updated button states for landscape touch play.
+- The Blender hero generator adds smoother facial meshes and improved physically based skin response. Characters remain stylized/semi-realistic original game models, not photoreal scanned humans or motion-captured actors.
+- The asset fetcher pins the source Git commit and verifies every source file's byte size and Git blob SHA before import. Source credits are in `assets/world/ASSET_CREDITS.md`.
+
 ## Existing offline match systems
 - Solo, Duo and Squad.
 - Optional bots with 12, 24, 36 or 50 local participants.
@@ -48,14 +59,17 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 
 GitHub Actions installs Blender/NumPy, regenerates the 12 hero models, imports them into Godot, runs rig/animation/gameplay tests, commits updated assets, exports the Android ARM64 Debug APK and publishes a release.
 
-From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.04 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
+From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.05 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
 
-Expected APK name: `PERANG-SARUNG-V1.04-DEBUG.apk`
+Expected APK name: `PERANG-SARUNG-V1.05-DEBUG.apk`
 
-## Honest V1.04 boundary
+## Honest V1.05 boundary
 
-V1.04 improves the playable offline experience and character/world presentation, but it is not the complete planned game. Characters are stylized Blender-generated models with real rigs and animation clips; they are not yet photoreal hand-sculpted production meshes, motion-captured animation or facial blend-shape performances. The map and its buildings are still procedural blockout/detail geometry, not a fully authored open world with enterable interiors. Vehicle models and audio remain procedural game assets.
+V1.05 improves the playable offline experience and character/world presentation, but it is not the complete planned game. Characters are stylized Blender-generated models with real rigs and animation clips; they are not yet photoreal hand-sculpted production meshes, motion-captured animation or facial blend-shape performances. The map and its buildings are still procedural blockout/detail geometry, not a fully authored open world with enterable interiors. Vehicle models and audio remain procedural game assets.
 
 Internet multiplayer with up to 50 human players, authoritative dedicated servers, matchmaking, relay/reconnect, parties/friends/clans, chat/moderation, cloud save, server-side anti-cheat, ranked seasons, live events, online purchases and connected battle pass are not implemented. Those systems require backend infrastructure and cross-device network testing.
 
 The Debug APK is for development/testing, not production Play Store signing. It still needs installation and performance testing on physical Android devices.
+
+
+**V1.05 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.

@@ -8,6 +8,7 @@ const Progression = preload("res://scripts/progression_system.gd")
 const Settings = preload("res://scripts/local_settings.gd")
 const HeroVisualScript = preload("res://scripts/hero_visual.gd")
 const VehicleScript = preload("res://scripts/vehicle_actor.gd")
+const WorldAssets = preload("res://scripts/world_asset_library.gd")
 
 
 func _check(condition: bool, description: String) -> bool:
@@ -19,6 +20,8 @@ func _check(condition: bool, description: String) -> bool:
 
 
 func _initialize() -> void:
+	if not _check(int(ProjectSettings.get_setting("display/window/handheld/orientation", -1)) == 0, "Android project orientation must be landscape"): return
+	if not _check(WorldAssets.catalog_is_complete(), "CC0 world models or PBR data missing/unreadable"): return
 	if not _check(Rules.team_size(Rules.Mode.SOLO) == 1, "assertion at smoke_test.gd:21"): return
 	if not _check(Rules.team_size(Rules.Mode.DUO) == 2, "assertion at smoke_test.gd:22"): return
 	if not _check(Rules.team_size(Rules.Mode.SQUAD) == 4, "assertion at smoke_test.gd:23"): return
@@ -162,6 +165,13 @@ func _initialize() -> void:
 	if not _check(is_equal_approx(hud.get_stamina_value(), 64.0), "stamina meter not connected"): return
 	if not _check(game_scene.get_node_or_null("NusantaraWorldDetails") != null, "assertion at smoke_test.gd:104"): return
 	var world_details: Node = game_scene.get_node("NusantaraWorldDetails")
+	if not _check(game_scene.get_nodes_in_group("imported_city_buildings").size() == 21, "21 imported city buildings were not placed"): return
+	var dynamic_grass := game_scene.get_node_or_null("DynamicGrass") as MultiMeshInstance3D
+	if not _check(is_instance_valid(dynamic_grass) and dynamic_grass.multimesh != null and dynamic_grass.multimesh.instance_count == 2800, "wind and footstep grass field missing"): return
+	var grass_material := dynamic_grass.material_override as ShaderMaterial
+	if not _check(is_instance_valid(grass_material) and grass_material.shader != null, "grass response shader missing"): return
+	var pbr_road := WorldAssets.make_pbr_material("asphalt", 6.0)
+	if not _check(pbr_road != null and pbr_road.albedo_texture != null and pbr_road.normal_texture != null, "PBR asphalt maps are not decoded"): return
 	if not _check(world_details.find_child("BeachKiosk", true, false) != null, "beach district dressing missing"): return
 	var character_info: Label = hud.get("_character_info_label")
 	if not _check(is_instance_valid(character_info), "assertion at smoke_test.gd:106"): return
@@ -171,5 +181,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.04 smoke tests passed: 12 Blender heroes, 16 body/facial animation clips per hero, live hero preview, mobile jump and sprint stamina, expanded Nusantara map dressing, detailed rideable motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
+	print("PERANG SARUNG V1.05 smoke tests passed: 12 Blender heroes, 16 animation clips per hero, refined PBR skin and facial geometry, 119 imported world models, seven PBR surface sets, 21 imported city buildings, 2,800 wind/footstep-reactive grass instances, modern landscape HUD, mobile jump/sprint and detailed motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
 	quit()
