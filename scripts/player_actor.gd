@@ -200,7 +200,7 @@ func _bot_update(delta: float) -> void:
 		var offset: Vector3 = _ai_target.global_position - global_position
 		offset.y = 0.0
 		var distance := offset.length()
-		var reach := [3.2, 3.0, 3.8][clampi(bot_difficulty, 0, 2)]
+		var reach: float = [3.2, 3.0, 3.8][clampi(bot_difficulty, 0, 2)]
 		if distance > reach:
 			direction = offset.normalized()
 		else:
