@@ -320,6 +320,7 @@ func _build_hud() -> void:
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
 	hud.start_match.connect(_start_match)
+	hud.movement_changed.connect(_on_movement_changed)
 	hud.settings_changed.connect(_on_settings_changed)
 	hud.mission_claim_requested.connect(_on_claim_mission)
 	hud.set_settings(settings_data)
@@ -484,6 +485,11 @@ func _spawn_match_loot() -> void:
 		loot.configure(str(item[0]),str(item[1]),float(item[2]),item[5],str(item[3]),float(item[4]))
 		loot.position = Vector3(randf_range(-132,132),0.0,randf_range(-128,135))
 		add_child(loot)
+
+
+func _on_movement_changed(value: Vector2) -> void:
+	if is_instance_valid(local_player) and local_player.life_state == PlayerActor.LifeState.ALIVE:
+		local_player.set_mobile_input(value)
 
 
 func _on_camera_look(relative: Vector2) -> void:
