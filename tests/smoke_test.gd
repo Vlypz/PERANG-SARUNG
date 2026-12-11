@@ -122,5 +122,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.02 smoke tests passed: 12 hero abilities, 12 Blender-rigged hero models, nine imported animation clips per hero including blink and talk facial clips, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
+	print("PERANG SARUNG V1.03 smoke tests passed: 12 hero abilities, 12 Blender-rigged hero models, nine imported animation clips per hero including blink and talk facial clips, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
 	quit()
