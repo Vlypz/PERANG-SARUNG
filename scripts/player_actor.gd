@@ -35,6 +35,10 @@ var mobile_input: Vector2 = Vector2.ZERO
 var camera_yaw: float = 0.0
 var inventory: Dictionary = {}
 var eliminations: int = 0
+var damage_dealt: float = 0.0
+var damage_received: float = 0.0
+var bot_difficulty: int = 1
+var _bot_revive_hold_timer: float = 0.0
 var ultimate_charge: float = 0.0
 var skill_cooldown: float = 0.0
 var ultimate_ready: bool = false
@@ -151,6 +155,8 @@ func _physics_process(delta: float) -> void:
 func _apply_movement(direction: Vector3, delta: float) -> void:
 	direction = direction.limit_length(1.0)
 	var speed := _base_speed * (1.45 if _speed_boost_timer > 0.0 else 1.0)
+	if is_bot:
+		speed *= [0.88, 1.0, 1.12][clampi(bot_difficulty, 0, 2)]
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	_apply_gravity(delta)
@@ -167,6 +173,23 @@ func _apply_gravity(delta: float) -> void:
 
 
 func _bot_update(delta: float) -> void:
+	if _bot_revive_hold_timer > 0.0:
+		_bot_revive_hold_timer = maxf(0.0, _bot_revive_hold_timer - delta)
+		_apply_movement(Vector3.ZERO, delta)
+		return
+
+	var knocked_ally := _find_nearby_knocked_teammate()
+	if is_instance_valid(knocked_ally) and global_position.distance_to(knocked_ally.global_position) <= 2.8:
+		if try_revive(knocked_ally):
+			_bot_revive_hold_timer = REVIVE_DURATION + 0.3
+			_apply_movement(Vector3.ZERO, delta)
+			return
+
+	if current_health <= 75.0 and str(character_data.get("skill_type", "")) == "heal" and skill_cooldown <= 0.0:
+		perform_skill()
+	elif ultimate_charge >= 100.0:
+		perform_ultimate()
+
 	_ai_retarget_timer -= delta
 	if _ai_retarget_timer <= 0.0 or not is_instance_valid(_ai_target) or _ai_target.life_state == LifeState.ELIMINATED:
 		_ai_target = _find_nearest_enemy()
@@ -177,14 +200,18 @@ func _bot_update(delta: float) -> void:
 		var offset: Vector3 = _ai_target.global_position - global_position
 		offset.y = 0.0
 		var distance := offset.length()
-		if distance > 3.0:
+		var reach := [3.2, 3.0, 3.8][clampi(bot_difficulty, 0, 2)]
+		if distance > reach:
 			direction = offset.normalized()
 		else:
 			_bot_action_timer -= delta
 			if _bot_action_timer <= 0.0:
-				_ai_target.apply_game_damage(randf_range(9.0, 14.0), self)
+				var damage_ranges := [Vector2(7.0, 10.0), Vector2(9.0, 14.0), Vector2(12.0, 17.0)]
+				var cooldowns := [2.9, 2.15, 1.55]
+				var damage_range: Vector2 = damage_ranges[clampi(bot_difficulty, 0, 2)]
+				_ai_target.apply_game_damage(randf_range(damage_range.x, damage_range.y), self)
 				ultimate_charge = minf(100.0, ultimate_charge + 5.0)
-				_bot_action_timer = randf_range(1.8, 2.8)
+				_bot_action_timer = randf_range(cooldowns[bot_difficulty] * 0.85, cooldowns[bot_difficulty] * 1.15)
 	else:
 		_roam_timer -= delta
 		if _roam_timer <= 0.0:
@@ -193,6 +220,21 @@ func _bot_update(delta: float) -> void:
 		direction = Vector3(_roam_direction.x, 0.0, _roam_direction.y)
 	_apply_movement(direction, delta)
 
+
+func _find_nearby_knocked_teammate() -> PlayerActor:
+	var nearest: PlayerActor
+	var nearest_distance := 3.0 * 3.0
+	for node in _ai_actors:
+		if not is_instance_valid(node) or node == self or not node is PlayerActor:
+			continue
+		var candidate := node as PlayerActor
+		if candidate.team_id != team_id or candidate.life_state != LifeState.KNOCKED_DOWN or candidate.revive_locked:
+			continue
+		var distance := global_position.distance_squared_to(candidate.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = candidate
+	return nearest
 
 func _find_nearest_enemy() -> PlayerActor:
 	var nearest: PlayerActor
@@ -303,6 +345,9 @@ func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor
 	damage_sequence += 1
 	if life_state == LifeState.KNOCKED_DOWN:
 		knockdown_health = maxf(0.0, knockdown_health - points)
+		damage_received += points
+		if is_instance_valid(attacker) and attacker != self:
+			attacker.damage_dealt += points
 		if knockdown_health <= 0.0:
 			eliminate(attacker)
 		return
@@ -317,11 +362,15 @@ func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor
 		reduction = minf(0.75, reduction + _guard_bonus)
 
 	var absorbed := points * reduction
+	var final_damage := points - absorbed
+	damage_received += final_damage
+	if is_instance_valid(attacker) and attacker != self:
+		attacker.damage_dealt += final_damage
 	if absorbed > 0.0:
 		armor_durability = maxf(0.0, armor_durability - absorbed * 0.8)
 		if armor_durability <= 0.0:
 			armor_level = 0
-	current_health = maxf(0.0, current_health - (points - absorbed))
+	current_health = maxf(0.0, current_health - final_damage)
 	stats_changed.emit(self)
 	if current_health <= 0.0:
 		if match_mode == MatchRules.Mode.SOLO:
