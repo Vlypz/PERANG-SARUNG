@@ -410,9 +410,9 @@ func _on_start_pressed() -> void:
 	var mode := _mode_select.selected
 	var bots := _bots_check.button_pressed
 	var character_index := _character_select.selected
-	var match_size := [12, 24, 36, 50][_bot_count_select.selected]
+	var match_size: int = [12, 24, 36, 50][_bot_count_select.selected]
 	var difficulty := _difficulty_select.selected
-	var loadout_id := ["medical-kit", "armor-one", "energy-drink"][_loadout_select.selected]
+	var loadout_id: String = ["medical-kit", "armor-one", "energy-drink"][_loadout_select.selected]
 	if not bots:
 		match_size = 1
 	_last_match_settings = {
