@@ -16,11 +16,15 @@ signal settings_changed(settings: Dictionary)
 
 const JOYSTICK_SCRIPT = preload("res://scripts/virtual_joystick.gd")
 const MINIMAP_SCRIPT = preload("res://scripts/minimap.gd")
+const HERO_VISUAL_SCRIPT = preload("res://scripts/hero_visual.gd")
 
 var _status_label: Label
 var _message_label: Label
 var _profile_label: Label
 var _character_info_label: Label
+var _character_preview_world: Node3D
+var _character_preview_hero: HeroVisual
+var _character_preview_viewport: SubViewport
 var _bots_check: CheckButton
 var _mode_select: OptionButton
 var _character_select: OptionButton
@@ -197,6 +201,7 @@ func _build_lobby() -> void:
 	_character_info_label.add_theme_font_size_override("font_size", 15)
 	_character_info_label.add_theme_color_override("font_color", Color(0.83, 0.91, 1.0))
 	stack.add_child(_character_info_label)
+	_create_character_preview(stack)
 	_on_character_selected(_character_select.selected)
 
 	_bots_check = CheckButton.new()
@@ -417,6 +422,100 @@ func _build_achievement_dialog() -> void:
 	add_child(_achievement_dialog)
 
 
+func _create_character_preview(parent: VBoxContainer) -> void:
+	var title := Label.new()
+	title.text = "PRATINJAU KARAKTER 3D"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 14)
+	parent.add_child(title)
+
+	var container := SubViewportContainer.new()
+	container.name = "Hero3DPreview"
+	container.custom_minimum_size = Vector2(0.0, 250.0)
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(container)
+
+	_character_preview_viewport = SubViewport.new()
+	_character_preview_viewport.name = "HeroPreviewViewport"
+	_character_preview_viewport.size = Vector2i(600, 350)
+	_character_preview_viewport.own_world_3d = true
+	_character_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_character_preview_viewport.msaa_3d = Viewport.MSAA_2X
+	container.add_child(_character_preview_viewport)
+
+	_character_preview_world = Node3D.new()
+	_character_preview_world.name = "HeroPreviewWorld"
+	_character_preview_viewport.add_child(_character_preview_world)
+
+	var world_environment := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.055, 0.09, 0.13)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.72, 0.79, 0.88)
+	environment.ambient_light_energy = 1.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world_environment.environment = environment
+	_character_preview_world.add_child(world_environment)
+
+	var key_light := DirectionalLight3D.new()
+	key_light.name = "HeroPreviewKeyLight"
+	key_light.rotation_degrees = Vector3(-32.0, -24.0, 0.0)
+	key_light.light_energy = 1.45
+	key_light.shadow_enabled = true
+	_character_preview_world.add_child(key_light)
+
+	var fill_light := OmniLight3D.new()
+	fill_light.name = "HeroPreviewFillLight"
+	fill_light.position = Vector3(-2.0, 1.8, -1.5)
+	fill_light.light_color = Color(0.45, 0.68, 1.0)
+	fill_light.light_energy = 0.65
+	fill_light.omni_range = 5.0
+	_character_preview_world.add_child(fill_light)
+
+	var camera := Camera3D.new()
+	camera.name = "HeroPreviewCamera"
+	camera.position = Vector3(0.25, 1.55, -4.8)
+	camera.fov = 35.0
+	camera.look_at(Vector3(0.0, 1.12, 0.0), Vector3.UP)
+	camera.current = true
+	_character_preview_world.add_child(camera)
+
+	var floor := MeshInstance3D.new()
+	floor.name = "HeroPreviewFloor"
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(4.2, 4.2)
+	floor.mesh = floor_mesh
+	floor.position.y = 0.012
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_color = Color(0.12, 0.17, 0.21)
+	floor_material.roughness = 0.82
+	floor.material_override = floor_material
+	_character_preview_world.add_child(floor)
+
+
+func _refresh_character_preview(index: int) -> void:
+	if not is_instance_valid(_character_preview_world):
+		return
+	if is_instance_valid(_character_preview_hero):
+		_character_preview_hero.queue_free()
+	_character_preview_hero = HERO_VISUAL_SCRIPT.new()
+	_character_preview_hero.name = "SelectedHero3D"
+	_character_preview_world.add_child(_character_preview_hero)
+	_character_preview_hero.build(CharacterCatalog.get_character(index))
+
+
+func has_character_preview() -> bool:
+	return is_instance_valid(_character_preview_hero) and _character_preview_hero.has_blender_model()
+
+
+func _process(delta: float) -> void:
+	if is_instance_valid(_character_preview_hero) and is_instance_valid(_lobby) and _lobby.visible:
+		_character_preview_hero.rotation.y = wrapf(_character_preview_hero.rotation.y + delta * 0.16, -PI, PI)
+
+
 func _on_character_selected(index: int) -> void:
 	if not is_instance_valid(_character_info_label):
 		return
@@ -427,6 +526,8 @@ func _on_character_selected(index: int) -> void:
 		str(hero.get("skill", "Kemampuan utama")),
 		str(hero.get("ultimate", "Kemampuan pamungkas"))
 	]
+
+	_refresh_character_preview(index)
 
 
 func _on_start_pressed() -> void:
