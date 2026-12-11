@@ -165,7 +165,7 @@ func _initialize() -> void:
 	if not _check(is_equal_approx(hud.get_stamina_value(), 64.0), "stamina meter not connected"): return
 	if not _check(game_scene.get_node_or_null("NusantaraWorldDetails") != null, "assertion at smoke_test.gd:104"): return
 	var world_details: Node = game_scene.get_node("NusantaraWorldDetails")
-	if not _check(game_scene.get_nodes_in_group("imported_city_buildings").size() == 21, "21 imported city buildings were not placed"): return
+	if not _check(game_scene.get_tree().get_nodes_in_group("imported_city_buildings").size() == 21, "21 imported city buildings were not placed"): return
 	var dynamic_grass := game_scene.get_node_or_null("DynamicGrass") as MultiMeshInstance3D
 	if not _check(is_instance_valid(dynamic_grass) and dynamic_grass.multimesh != null and dynamic_grass.multimesh.instance_count == 2800, "wind and footstep grass field missing"): return
 	var grass_material := dynamic_grass.material_override as ShaderMaterial
