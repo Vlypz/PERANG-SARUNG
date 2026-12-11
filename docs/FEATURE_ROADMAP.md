@@ -1,34 +1,48 @@
-# PERANG SARUNG V1 — scope and implementation status
+# PERANG SARUNG — V1.01 scope and implementation status
 
-## Engine
-Godot 4.7.2 stable, Compatibility renderer, landscape Android Debug build.
+## Engine and target
+Godot 4.7.2 stable, Compatibility renderer, Android ARM64 Debug build. App version 1.01 (version code 2).
 
-## Implemented V1 offline systems
-- Solo, Duo, Squad.
-- Optional bot fill to 50 local match actors; bot-disabled mode is solo training.
-- Team assignment for Solo, Duo, and Squad bot matches.
+## Implemented offline systems
+
+### Match and gameplay
+- Solo, Duo, Squad, and bot-free solo training.
+- Configurable offline match size: 12, 24, 36, or 50 local participants.
+- Three bot difficulty levels affecting movement and abstract action cadence/damage.
+- Team assignment for Solo, Duo, and Squad.
 - Twelve original hero profiles with skill and ultimate categories.
-- Procedural low-poly hero blockout visuals and outfit variants.
-- Third-person movement, Android virtual joystick, and touch camera look.
-- Mobile controls for action, skill, ultimate, revive, item use, and vehicle entry/exit.
-- Abstract action damage, armor durability, HP, knockdown, revive, elimination.
-- Basic bot target selection, movement, and game-action logic.
+- Third-person movement, connected Android virtual joystick, touch camera look, and persistent camera sensitivity.
+- Sarong-themed abstract short-range game action; no real-world weapon instructions or weapon equipment.
+- HP, armor durability, knockdown, revive, elimination, match results, and match replay.
+- Improved bot support: skill/ultimate use and attempted teammate revives.
 - Dynamic safe zone with phases and outside pressure.
-- Loot, eight-slot inventory, healing, armor, movement, and ultimate-support items.
-- Team-aware minimap and safe-zone display.
+- Loot, eight-slot inventory, selectable starter loadouts, healing, armor, speed, and ultimate-support items.
+- Working team-aware minimap and safe-zone display.
 - Two rideable motor vehicles.
-- Procedural Nusantara island districts and environmental props.
-- Local profile, XP, coins, match statistics, rewards, result screen, and replay.
-- GitHub Actions Godot validation, gameplay smoke tests, Android Debug export, artifact upload, and GitHub Release.
+- Procedural Nusantara island blockout with kampung, town, market, rice fields, coastal area, forest, hills, and industrial district.
 
-## Not included in V1 — requires separate infrastructure or production art
-- Real internet multiplayer with 50 human clients.
-- Dedicated authoritative server, global matchmaking, NAT traversal/relay, party and reconnect service.
-- Friends, clans, voice chat, moderation, cloud profile sync and anti-cheat service.
-- Ranked seasons, live event service, server-side economy, store purchases and battle pass.
-- Final high-detail Blender character models, full skeletal rigging, facial animation and bespoke animation packs.
-- Fully authored final Nusantara Island art, polished building interiors, vehicle models/handling polish and environmental audio.
-- Verified performance on a broad device matrix and production release signing.
+### Persistence and player experience
+- Local player profile, level/XP, coins, match statistics, wins, eliminations, best placement, best match eliminations, and damage dealt.
+- Four persistent offline missions with manually claimable XP/coin rewards.
+- Seven persistent offline achievements with one-time rewards.
+- Local settings persistence for camera sensitivity, master volume, and graphics/frame-rate preset.
+- Original runtime-generated ambience and synthesized action, skill, pickup, match-start, and match-end sound cues.
 
-## Quality rule
-A feature is complete only after its implementation and relevant tests pass. An Android APK is considered built only when GitHub Actions produces a non-empty APK artifact and a GitHub Release asset.
+### Build and quality
+- GitHub Actions Godot validation and smoke tests.
+- Android ARM64 Debug APK export, artifact upload, and versioned GitHub Release.
+- Smoke tests cover match rules, progression and rewards, settings, minimap creation, starter loadouts, selectable participant counts, bot difficulty, and the 50-actor limit.
+
+## Not implemented — external infrastructure or production art required
+
+- Internet multiplayer with up to 50 human clients.
+- Dedicated authoritative server, matchmaking service, NAT traversal/relay, reconnect service, party formation, and cross-device synchronization.
+- Friends, clans, text/voice chat, moderation, cloud account/profile sync, and server-side anti-cheat.
+- Ranked seasons, online leaderboards, live events, server-side economy, purchases, and connected battle pass.
+- Final high-detail Blender character meshes, production skeletal rigs, facial animation, and bespoke animation packs.
+- Fully authored final Nusantara Island environment art, polished building interiors, final vehicle models/handling, and recorded environmental/music libraries.
+- Production signing and broad physical-device performance verification.
+
+## Release quality rule
+
+A feature is complete only when its implementation is connected to the game and relevant automated checks pass. An Android APK is considered built only when GitHub Actions produces a non-empty APK artifact and a GitHub Release asset. A successful cloud build does not substitute for installation and gameplay testing on physical Android devices.
