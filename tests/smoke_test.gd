@@ -70,7 +70,7 @@ func _initialize() -> void:
 	if not _check(is_equal_approx(squad.armor_durability, 100.0), "assertion at smoke_test.gd:56"): return
 	squad.queue_free()
 
-		var bike = VehicleScript.new()
+	var bike = VehicleScript.new()
 	root.add_child(bike)
 	await process_frame
 	if not _check(bike.get_node_or_null("MotorcycleVisual") != null, "motorcycle visual body missing"): return
