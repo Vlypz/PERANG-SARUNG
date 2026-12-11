@@ -1,69 +1,63 @@
-# PERANG SARUNG — V1.01 Android Debug
+# PERANG SARUNG — V1.02 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
-**App version:** 1.01 · **Build type:** Debug · **Game mode:** Offline
+**App version:** 1.02 · **Build type:** Debug · **Game mode:** Offline bot match
 
-PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity is built around sarong-themed, stylized non-graphic game actions and non-weapon utility tools. Other battle-royale games are only broad genre references; this project does not copy protected characters, assets, interface, branding, or code.
+PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale games are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
 
-## V1.01 additions
+## V1.02 workstreams
 
-- Match size selector: 12, 24, 36, or 50 local participants.
-- Three offline bot difficulty settings: Santai, Normal, and Tangguh.
-- Three selectable starter loadouts: Kotak P3K, Pelindung Dasar, and Minuman Energi.
-- Four persistent offline missions with claimable XP and coin rewards.
-- Seven persistent career achievements with one-time rewards.
-- Career tracking for matches, wins, eliminations, best placement, best eliminations, and damage dealt.
-- Settings saved on-device: camera sensitivity, master volume, and graphics/frame-rate preset.
-- Working on-screen movement joystick connection and an always-visible match minimap.
-- Improved bot behaviour: difficulty-based movement/action tuning, healing skills, ultimate use, and teammate revive attempts.
-- Original procedural island ambience and synthesized gameplay sound cues.
-- Updated Android version code/name and automated V1.01 Debug Release publishing.
+### 1. Hero characters and animation
+- Twelve original character profiles, with a selectable hero role, skill, and ultimate.
+- New articulated procedural 3D rig with separate torso, head, upper/lower arms, hands, legs, knees, shoes, sarong, and outfit details.
+- Procedural idle breathing, run cycles, arm/leg swing, jump pose, hit reaction, sarong movement, action animation, skill pose, ultimate pose, and knockdown/eliminated pose.
+- The animation hooks are used by both the local player and offline bots.
+- Lobby character selection now displays the chosen hero's role, skill, and ultimate.
 
-## Core gameplay carried over from V1
+### 2. Nusantara map and environment
+- Expanded procedural island dressing: detailed building doors/windows, river and stone banks, three wooden crossings, village fences, market props, street lamps, a coastal pier, fishing boat, and coconut palms.
+- Existing districts remain: kampung, town, market, rice fields, coast, forest, hills, and industrial area.
+- Improved distance atmosphere with environment fog and warm decorative lighting.
+- The island remains a procedural blockout/art pass; the additions are original runtime-generated geometry, not final authored Blender environment assets.
 
-- Solo, Duo, and Squad modes.
-- Optional offline bot fill, up to 50 local match participants.
-- Bot-disabled Solo training.
-- Twelve original hero profiles with skill and ultimate categories.
-- Procedural low-poly hero models and outfit variations.
-- Third-person movement, virtual Android joystick, and touch camera look.
-- Sarong-themed abstract short-range game action, cooldown, skills, and ultimate charge.
-- HP, armor tiers, knockdown, revive, elimination, and match results.
-- Dynamic shrinking safe zone and outside-zone pressure.
-- Loot pickup, eight-slot inventory, healing, armor, speed and ultimate-support items.
-- Twelve non-weapon support/utility item definitions.
-- Team-aware minimap and safe-zone ring.
+### 3. Combat and gameplay feedback
+- Sarong action, skills, and ultimate now trigger distinct character poses and an ability ring.
+- Damage feedback uses floating damage values; hit reactions are triggered for damaged actors.
+- Existing HP, armor, knockdown, revive, elimination, dynamic safe zone, loot, inventory, vehicles, and bot behaviours remain connected.
+- No firearms, blades, explosives, or real-world weapon equipment are included.
+
+### 4. Player experience and integration
+- Character selection exposes character abilities before a match.
+- Existing Solo, Duo, Squad, bot difficulty, participant count, starter loadouts, local settings, minimap, persistent profile, offline missions, achievements, match results, and replay remain available.
+- CI tests now check the articulated character hierarchy, animation hooks, map detail layer, hero info panel, and existing game systems.
+
+## Existing offline match systems
+- Solo, Duo, and Squad.
+- Optional bot fill with 12, 24, 36, or 50 local participants.
+- Bot-free Solo training.
+- Three bot difficulty levels.
+- Dynamic shrinking safe zone.
+- Eight-slot inventory, healing, armor, speed and ultimate-support items.
 - Two rideable motor vehicles.
-- Procedurally generated Nusantara island blockout with kampung, town, market, rice fields, coastal area, forest, hills and industrial district.
-- Local profile, level/XP, coins, match record, wins, eliminations, rewards, replay.
-- GitHub Actions project validation, gameplay smoke tests, Android Debug export, artifact upload, and GitHub Release.
-
-## Match rules
-
-- Up to 50 local participants in bot-filled offline matches; the lobby also offers smaller match sizes.
-- Solo: zero HP immediately eliminates.
-- Duo/Squad: zero HP enters knockdown; a teammate revive takes six seconds and restores 50 HP.
-- Starting HP: 200.
-- Armor tiers reduce abstract game damage by 15%, 30%, and 45%.
-- No firearms, blades, or weapon equipment. Sarong-themed game actions and non-weapon utility tools remain the identity.
+- Local profile, XP, coins, career statistics, four offline missions, and seven achievements.
 
 ## Build and download from a phone
 
 A push to `main` that changes game source, tests, export settings, documentation, or the workflow starts GitHub Actions:
 
 1. Godot import and script validation.
-2. Offline gameplay smoke tests, including progression, settings, minimap, loadouts, bot difficulty, configurable match sizes and 50-actor fill.
-3. Android Debug APK export.
-4. APK artifact upload and a V1.01 GitHub Release.
+2. Offline gameplay smoke tests.
+3. Android ARM64 Debug APK export.
+4. APK artifact upload and versioned GitHub Release.
 
-From an Android phone, open **Actions** and select the latest **PERANG SARUNG — Godot V1.01 Android Debug** run. When successful, download the APK from **Artifacts** or open its matching GitHub Release. You can also use **Actions → Run workflow** to request another build manually.
+From an Android phone, open **Actions** and select the latest **PERANG SARUNG — Godot V1.02 Android Debug** run. When successful, download the APK from **Artifacts** or open its matching GitHub Release.
 
-Expected APK name: `PERANG-SARUNG-V1.01-DEBUG.apk`
+Expected APK name: `PERANG-SARUNG-V1.02-DEBUG.apk`
 
-## Honest V1.01 boundary
+## Honest V1.02 boundary
 
-V1.01 is still an **offline bot-match build**. Bots simulate local actors on one device. It is not an online multiplayer release with 50 human players.
+V1.02 expands the offline playable project and does not claim the planned full game is complete. It still uses procedural character meshes and runtime animation rather than final high-detail Blender character models, production motion-captured animation, or finished facial animation. The map is still a procedural blockout with additional dressing, not a final authored open-world environment.
 
-The following require dedicated backend infrastructure, credentials, service deployment, and network testing and are **not implemented**: authoritative internet multiplayer servers, 50-human matchmaking, NAT traversal/relay, party/friends/clans, voice/text chat and moderation, cloud account/profile sync, server-side anti-cheat, ranked seasons, live events, online store purchases, and a connected battle pass.
+Internet multiplayer with up to 50 human players, authoritative dedicated servers, matchmaking, NAT traversal/relay, reconnect service, parties/friends/clans, chat/moderation, cloud save, server-side anti-cheat, ranked seasons, live events, online purchases, and connected battle pass are not implemented. Those need backend infrastructure, credentials, deployment, and network testing.
 
-The twelve hero appearances and Nusantara island are original procedural low-poly assets. They are playable blockout content, not final high-detail Blender hero meshes, production skeletal rigs/facial animation, bespoke animation packs, or fully authored final map art. V1.01 adds generated ambience and sound cues, not a complete recorded sound library. The Debug APK is for development/testing only; it is not a production-signed Play Store release, and it still needs physical-device testing across a wider Android device matrix.
+The Debug APK is for development/testing, is not a production-signed Play Store release, and still requires installation and performance testing on physical Android devices.
