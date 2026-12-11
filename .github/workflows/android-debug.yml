@@ -72,6 +72,27 @@ jobs:
           godot --headless --path . --quit-after 12 2>&1 | tee "$RUNNER_TEMP/game.log"
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/game.log"; then exit 1; fi
 
+      - name: Commit Blender-authored hero source and GLB assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/characters
+          if ! git diff --cached --quiet; then
+            git commit -m "Add Blender-authored rigged PERANG SARUNG hero assets"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Upload generated Blender hero assets for Android export
+        uses: actions/upload-artifact@v4
+        with:
+          name: perang-sarung-blender-heroes
+          path: assets/characters/
+          if-no-files-found: error
+          retention-days: 14
+
+
   android-debug:
     name: Build and publish V1.02 Android Debug APK
     needs: validate
@@ -165,26 +186,6 @@ jobs:
           godot --headless --editor --path . --quit
           godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-V1.02-DEBUG.apk
           test -s build/android/PERANG-SARUNG-V1.02-DEBUG.apk
-
-      - name: Commit Blender-authored hero source and GLB assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/characters
-          if ! git diff --cached --quiet; then
-            git commit -m "Add Blender-authored rigged PERANG SARUNG hero assets"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
-
-      - name: Upload generated Blender hero assets for Android export
-        uses: actions/upload-artifact@v4
-        with:
-          name: perang-sarung-blender-heroes
-          path: assets/characters/
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
