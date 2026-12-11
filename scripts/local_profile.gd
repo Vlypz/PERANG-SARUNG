@@ -14,31 +14,34 @@ static func load_data() -> Dictionary:
 		"wins":0,
 		"eliminations":0,
 		"selected_character":0,
-		"best_placement":50
+		"best_placement":50,
+		"missions":[],
+		"achievements":[],
+		"damage_dealt":0,
+		"best_kills":0
 	}
-	if config.load(SAVE_PATH) != OK:
-		return defaults
-	for key in defaults.keys():
-		defaults[key] = config.get_value("profile", key, defaults[key])
-	return defaults
+	if config.load(SAVE_PATH) == OK:
+		for key in defaults.keys():
+			defaults[key] = config.get_value("profile", key, defaults[key])
+	return ProgressionSystem.ensure_profile(defaults)
 
 
 static func save_data(data: Dictionary) -> bool:
+	ProgressionSystem.ensure_profile(data)
 	var config := ConfigFile.new()
 	for key in data.keys():
 		config.set_value("profile", key, data[key])
 	return config.save(SAVE_PATH) == OK
 
 
-static func record_match(data: Dictionary, won: bool, eliminations: int, placement: int) -> Dictionary:
-	data["matches"] = int(data.get("matches", 0)) + 1
-	data["wins"] = int(data.get("wins", 0)) + (1 if won else 0)
-	data["eliminations"] = int(data.get("eliminations", 0)) + eliminations
-	data["xp"] = int(data.get("xp", 0)) + 100 + eliminations * 25 + (250 if won else 0)
-	data["coins"] = int(data.get("coins", 0)) + 30 + eliminations * 5 + (100 if won else 0)
-	data["best_placement"] = mini(int(data.get("best_placement", 50)), placement)
-	while int(data["xp"]) >= int(data["level"]) * 500:
-		data["xp"] = int(data["xp"]) - int(data["level"]) * 500
-		data["level"] = int(data["level"]) + 1
+static func record_match(data: Dictionary, won: bool, eliminations: int, placement: int, damage_dealt: int = 0) -> Dictionary:
+	ProgressionSystem.record_match(data, won, eliminations, placement, damage_dealt)
 	save_data(data)
 	return data
+
+
+static func claim_mission(data: Dictionary, mission_id: String) -> bool:
+	var claimed := ProgressionSystem.claim_mission(data, mission_id)
+	if claimed:
+		save_data(data)
+	return claimed
