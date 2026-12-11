@@ -136,9 +136,18 @@ func perform_jump() -> bool:
 	return true
 
 
+func celebrate() -> void:
+	if is_instance_valid(_visual):
+		_visual.play_victory_animation()
+
+
 func set_vehicle_mode(enabled: bool, vehicle: Node3D = null) -> void:
 	vehicle_mode = enabled
 	active_vehicle = vehicle
+	if enabled:
+		_sprint_button_active = false
+		_sprint_requested = false
+		is_sprinting = false
 	if is_instance_valid(_visual):
 		_visual.visible = not enabled
 	set_physics_process(not enabled)
@@ -169,6 +178,8 @@ func _physics_process(delta: float) -> void:
 	if is_local_player:
 		has_movement_input = has_movement_input or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_A)
 		has_movement_input = has_movement_input or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)
+	elif is_bot:
+		has_movement_input = _sprint_requested
 	is_sprinting = _sprint_requested and has_movement_input and stamina > 0.5 and life_state == LifeState.ALIVE and not vehicle_mode
 	_update_stamina(delta)
 
