@@ -102,9 +102,13 @@ func _initialize() -> void:
 	movement_actor.set_mobile_input(Vector2(0.0, -1.0))
 	movement_actor.set_sprint_active(true)
 	await physics_frame
+	if not _check(movement_actor.velocity.z < -0.1, "joystick up must move forward along -Z"): return
 	if not _check(movement_actor.is_sprinting, "mobile sprint request did not activate"): return
 	if not _check(movement_actor.stamina < 100.0, "sprint did not consume stamina"): return
 	movement_actor.set_sprint_active(false)
+	movement_actor.set_mobile_input(Vector2(0.0, 1.0))
+	await physics_frame
+	if not _check(movement_actor.velocity.z > 0.1, "joystick down must move backward along +Z"): return
 	movement_actor.set_mobile_input(Vector2.ZERO)
 	await physics_frame
 	movement_actor.stamina = 100.0
@@ -163,6 +167,7 @@ func _initialize() -> void:
 	if not _check(hud.has_character_preview(), "Blender hero preview not displayed in lobby"): return
 	hud.set_stamina(64.0)
 	if not _check(is_equal_approx(hud.get_stamina_value(), 64.0), "stamina meter not connected"): return
+	if not _check(game_scene.get_tree().get_nodes_in_group("imported_realistic_trees").size() >= 30, "full-size textured tree assets missing from the forest"): return
 	if not _check(game_scene.get_node_or_null("NusantaraWorldDetails") != null, "assertion at smoke_test.gd:104"): return
 	var world_details: Node = game_scene.get_node("NusantaraWorldDetails")
 	if not _check(game_scene.get_tree().get_nodes_in_group("imported_city_buildings").size() == 21, "21 imported city buildings were not placed"): return
@@ -181,5 +186,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.05 smoke tests passed: 12 Blender heroes, 16 animation clips per hero, refined PBR skin and facial geometry, 119 imported world models, seven PBR surface sets, 21 imported city buildings, 2,800 wind/footstep-reactive grass instances, modern landscape HUD, mobile jump/sprint and detailed motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
+	print("PERANG SARUNG V1.06 smoke tests passed: 12 Blender heroes, 16 animation clips per hero, refined PBR skin and facial geometry, 119 imported world models, seven PBR surface sets, 21 imported city buildings, 2,800 wind/footstep-reactive grass instances, modern landscape HUD, mobile jump/sprint and detailed motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
 	quit()
