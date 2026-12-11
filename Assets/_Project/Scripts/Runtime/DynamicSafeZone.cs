@@ -47,6 +47,12 @@ namespace PerangSarung
             StartMatch(transform.position);
         }
 
+        public void ConfigureDeveloperTestValues(float radius, float smallestRadius)
+        {
+            startingRadius = Mathf.Max(5f, radius);
+            minimumRadius = Mathf.Clamp(smallestRadius, 3f, startingRadius);
+        }
+
         public void StartMatch(Vector3 center)
         {
             CurrentCenter = center;

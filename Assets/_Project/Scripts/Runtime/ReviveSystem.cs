@@ -15,6 +15,7 @@ namespace PerangSarung
 
         private PlayerVitals reviver;
         private Coroutine activeRoutine;
+        private PlayerVitals activeTarget;
 
         public event Action<PlayerVitals, PlayerVitals> ReviveCompleted;
         public event Action<PlayerVitals, PlayerVitals> ReviveCancelled;
@@ -32,6 +33,7 @@ namespace PerangSarung
             if (!CanReviveTarget(target) || !target.TryBeginRevive())
                 return false;
 
+            activeTarget = target;
             activeRoutine = StartCoroutine(ReviveRoutine(target));
             return true;
         }
@@ -43,6 +45,12 @@ namespace PerangSarung
 
             StopCoroutine(activeRoutine);
             activeRoutine = null;
+            if (activeTarget != null)
+            {
+                activeTarget.CancelRevive();
+                ReviveCancelled?.Invoke(reviver, activeTarget);
+            }
+            activeTarget = null;
         }
 
         private bool CanReviveTarget(PlayerVitals target)
@@ -82,6 +90,7 @@ namespace PerangSarung
                     }
 
                     activeRoutine = null;
+                    activeTarget = null;
                     yield break;
                 }
 
@@ -96,6 +105,7 @@ namespace PerangSarung
                 target.CancelRevive();
 
             activeRoutine = null;
+            activeTarget = null;
         }
 
         private void OnDisable()

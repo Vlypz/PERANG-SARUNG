@@ -142,6 +142,7 @@ namespace PerangSarung.Editor
 
             GameObject zoneObject = new GameObject("Dynamic Safe Zone — developer test");
             DynamicSafeZone zone = zoneObject.AddComponent<DynamicSafeZone>();
+            zone.ConfigureDeveloperTestValues(20f, 4f);
             LineRenderer ring = zoneObject.AddComponent<LineRenderer>();
             ring.loop = true;
             ring.useWorldSpace = true;

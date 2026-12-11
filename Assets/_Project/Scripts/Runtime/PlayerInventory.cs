@@ -77,6 +77,11 @@ namespace PerangSarung
                 item.category != ToolCategory.Recovery)
                 return false;
 
+            if (owner.State != CharacterLifeState.Alive ||
+                owner.CurrentHealth >= owner.MaximumHealth ||
+                item.effectValue <= 0f)
+                return false;
+
             owner.RestoreHealth(item.effectValue);
             entry.amount--;
 
