@@ -7,6 +7,7 @@ const Profile = preload("res://scripts/local_profile.gd")
 const Progression = preload("res://scripts/progression_system.gd")
 const Settings = preload("res://scripts/local_settings.gd")
 const HeroVisualScript = preload("res://scripts/hero_visual.gd")
+const VehicleScript = preload("res://scripts/vehicle_actor.gd")
 
 
 func _check(condition: bool, description: String) -> bool:
@@ -35,7 +36,7 @@ func _initialize() -> void:
 		if not _check(hero_visual.has_blender_model(), "missing imported Blender model: " + str(hero_profile.get("id"))): return
 		if not _check(hero_visual.get_skeleton_bone_count() >= 23, "incomplete armature: " + str(hero_profile.get("id"))): return
 		var clips := hero_visual.get_model_animation_names()
-		for expected_clip in ["Idle", "Run", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Blink", "Talk"]:
+		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Blink", "Talk"]:
 			var clip_found := false
 			for clip_name in clips:
 				if str(clip_name).to_lower().ends_with(str(expected_clip).to_lower()):
@@ -48,6 +49,8 @@ func _initialize() -> void:
 		if not _check(hero_visual.is_animation_active(), "skill animation hook not activated"): return
 		hero_visual.play_talk_animation()
 		if not _check(hero_visual.is_animation_active(), "facial talk animation hook not activated"): return
+		hero_visual.play_victory_animation()
+		if not _check(hero_visual.is_animation_active(), "victory animation hook not activated"): return
 		hero_visual.queue_free()
 		await process_frame
 
@@ -66,6 +69,48 @@ func _initialize() -> void:
 	squad.set_armor(2, 100.0)
 	if not _check(is_equal_approx(squad.armor_durability, 100.0), "assertion at smoke_test.gd:56"): return
 	squad.queue_free()
+
+		var bike = VehicleScript.new()
+	root.add_child(bike)
+	await process_frame
+	if not _check(bike.get_node_or_null("MotorcycleVisual") != null, "motorcycle visual body missing"): return
+	if not _check((bike.get("_wheel_nodes") as Array).size() == 2, "motorcycle wheels not built"): return
+	if not _check(bike.get_node_or_null("MotorcycleVisual/HeadLamp") != null, "motorcycle headlamp missing"): return
+	bike.queue_free()
+	await process_frame
+
+	var test_floor := StaticBody3D.new()
+	test_floor.name = "SprintJumpTestFloor"
+	var test_floor_shape := CollisionShape3D.new()
+	var test_floor_box := BoxShape3D.new()
+	test_floor_box.size = Vector3(12.0, 0.5, 12.0)
+	test_floor_shape.shape = test_floor_box
+	test_floor_shape.position.y = -0.25
+	test_floor.add_child(test_floor_shape)
+	test_floor.position.x = 1000.0
+	root.add_child(test_floor)
+
+	var movement_actor = Actor.new()
+	movement_actor.setup(Catalog.get_character(2), 0, Rules.Mode.SOLO, true, false)
+	movement_actor.position = Vector3(1000.0, 0.04, 0.0)
+	root.add_child(movement_actor)
+	await physics_frame
+	await physics_frame
+	movement_actor.set_mobile_input(Vector2(0.0, -1.0))
+	movement_actor.set_sprint_active(true)
+	await physics_frame
+	if not _check(movement_actor.is_sprinting, "mobile sprint request did not activate"): return
+	if not _check(movement_actor.stamina < 100.0, "sprint did not consume stamina"): return
+	movement_actor.set_sprint_active(false)
+	movement_actor.set_mobile_input(Vector2.ZERO)
+	await physics_frame
+	movement_actor.stamina = 100.0
+	if not _check(movement_actor.is_on_floor(), "jump test actor did not settle on the floor"): return
+	if not _check(movement_actor.perform_jump(), "jump should start while grounded with stamina"): return
+	if not _check(movement_actor.velocity.y > 0.0, "jump did not apply upward velocity"): return
+	movement_actor.queue_free()
+	test_floor.queue_free()
+	await process_frame
 
 	var career := {
 		"level":1, "xp":0, "coins":0, "matches":0, "wins":0,
@@ -113,7 +158,11 @@ func _initialize() -> void:
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
 	if not _check(is_instance_valid(hud.get("_minimap")), "assertion at smoke_test.gd:103"): return
 	if not _check(hud.has_character_preview(), "Blender hero preview not displayed in lobby"): return
+	hud.set_stamina(64.0)
+	if not _check(is_equal_approx(hud.get_stamina_value(), 64.0), "stamina meter not connected"): return
 	if not _check(game_scene.get_node_or_null("NusantaraWorldDetails") != null, "assertion at smoke_test.gd:104"): return
+	var world_details: Node = game_scene.get_node("NusantaraWorldDetails")
+	if not _check(world_details.find_child("BeachKiosk", true, false) != null, "beach district dressing missing"): return
 	var character_info: Label = hud.get("_character_info_label")
 	if not _check(is_instance_valid(character_info), "assertion at smoke_test.gd:106"): return
 	if not _check(character_info.text.contains("SKILL:"), "assertion at smoke_test.gd:107"): return
@@ -122,5 +171,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.03 smoke tests passed: 12 hero abilities, 12 Blender-rigged hero models, nine imported animation clips per hero including blink and talk facial clips, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
+	print("PERANG SARUNG V1.04 smoke tests passed: 12 Blender heroes, 16 body/facial animation clips per hero, live hero preview, mobile jump and sprint stamina, expanded Nusantara map dressing, detailed rideable motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
 	quit()
