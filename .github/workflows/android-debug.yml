@@ -48,7 +48,7 @@ jobs:
           godot --version
           godot --headless --editor --path . --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/import.log"; then exit 1; fi
-          godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          godot --headless --path . --script res://tests/smoke_test.gd --quit-after 600 2>&1 | tee "$RUNNER_TEMP/tests.log"
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/tests.log"; then exit 1; fi
           godot --headless --path . --quit-after 12 2>&1 | tee "$RUNNER_TEMP/game.log"
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/game.log"; then exit 1; fi
