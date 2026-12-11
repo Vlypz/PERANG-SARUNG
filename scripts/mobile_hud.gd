@@ -441,7 +441,7 @@ func _create_character_preview(parent: VBoxContainer) -> void:
 	_character_preview_viewport.name = "HeroPreviewViewport"
 	_character_preview_viewport.size = Vector2i(600, 350)
 	_character_preview_viewport.own_world_3d = true
-	_character_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_character_preview_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_character_preview_viewport.msaa_3d = Viewport.MSAA_2X
 	container.add_child(_character_preview_viewport)
 
