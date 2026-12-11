@@ -20,6 +20,7 @@ const MINIMAP_SCRIPT = preload("res://scripts/minimap.gd")
 var _status_label: Label
 var _message_label: Label
 var _profile_label: Label
+var _character_info_label: Label
 var _bots_check: CheckButton
 var _mode_select: OptionButton
 var _character_select: OptionButton
@@ -404,6 +405,18 @@ func _build_achievement_dialog() -> void:
 	_achievement_dialog.title = "PRESTASI"
 	_achievement_dialog.dialog_text = "Belum ada pencapaian."
 	add_child(_achievement_dialog)
+
+
+func _on_character_selected(index: int) -> void:
+	if not is_instance_valid(_character_info_label):
+		return
+	var hero := CharacterCatalog.get_character(index)
+	_character_info_label.text = "%s • %s\nSKILL: %s\nULTIMATE: %s" % [
+		str(hero.get("name", "Pahlawan")),
+		str(hero.get("role", "Petarung")),
+		str(hero.get("skill", "Kemampuan utama")),
+		str(hero.get("ultimate", "Kemampuan pamungkas"))
+	]
 
 
 func _on_start_pressed() -> void:
