@@ -33,9 +33,9 @@ func _initialize() -> void:
 		hero_visual.build(hero_profile)
 		await process_frame
 		if not _check(hero_visual.has_blender_model(), "missing imported Blender model: " + str(hero_profile.get("id"))): return
-		if not _check(hero_visual.get_skeleton_bone_count() >= 18, "incomplete armature: " + str(hero_profile.get("id"))): return
+		if not _check(hero_visual.get_skeleton_bone_count() >= 23, "incomplete armature: " + str(hero_profile.get("id"))): return
 		var clips := hero_visual.get_model_animation_names()
-		for expected_clip in ["Idle", "Run", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown"]:
+		for expected_clip in ["Idle", "Run", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Blink", "Talk"]:
 			var clip_found := false
 			for clip_name in clips:
 				if str(clip_name).to_lower().ends_with(str(expected_clip).to_lower()):
@@ -46,6 +46,8 @@ func _initialize() -> void:
 		if not _check(hero_visual.is_animation_active(), "action animation hook not activated"): return
 		hero_visual.play_skill_animation()
 		if not _check(hero_visual.is_animation_active(), "skill animation hook not activated"): return
+		hero_visual.play_talk_animation()
+		if not _check(hero_visual.is_animation_active(), "facial talk animation hook not activated"): return
 		hero_visual.queue_free()
 		await process_frame
 
