@@ -207,7 +207,8 @@ func _physics_process(delta: float) -> void:
 		if movement.length_squared() < 0.01:
 			movement.x = float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
 			movement.y = float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
-		var local_direction := Vector3(movement.x, 0.0, -movement.y).rotated(Vector3.UP, camera_yaw)
+		# Touch input uses screen coordinates: up is Y < 0 and must map to world -Z.
+		var local_direction := Vector3(movement.x, 0.0, movement.y).rotated(Vector3.UP, camera_yaw)
 		_apply_movement(local_direction, delta)
 	elif is_bot and bot_active:
 		_bot_update(delta)
@@ -225,11 +226,19 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 	var speed := _base_speed * speed_multiplier
 	if is_bot:
 		speed *= [0.88, 1.0, 1.12][clampi(bot_difficulty, 0, 2)]
-	velocity.x = direction.x * speed
-	velocity.z = direction.z * speed
+	var target_horizontal := Vector2(direction.x, direction.z) * speed
+	var current_horizontal := Vector2(velocity.x, velocity.z)
+	var moving := direction.length_squared() > 0.015
+	var acceleration_rate := 27.0 if moving else 33.0
+	if not is_on_floor():
+		acceleration_rate = 9.0
+	current_horizontal = current_horizontal.move_toward(target_horizontal, acceleration_rate * delta)
+	velocity.x = current_horizontal.x
+	velocity.z = current_horizontal.y
 	_apply_gravity(delta)
-	if direction.length_squared() > 0.015:
-		look_at(global_position + direction, Vector3.UP)
+	if moving:
+		var target_yaw := atan2(-direction.x, -direction.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 10.5))
 	move_and_slide()
 	if was_airborne and is_on_floor() and is_local_player:
 		action_feedback.emit(self, "Mendarat")
