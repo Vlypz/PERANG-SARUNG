@@ -187,7 +187,17 @@ func _build_lobby() -> void:
 	_character_select = OptionButton.new()
 	for character in CharacterCatalog.all_characters():
 		_character_select.add_item("%s — %s" % [character["name"], character["role"]])
+	_character_select.item_selected.connect(_on_character_selected)
 	stack.add_child(_character_select)
+
+	_character_info_label = Label.new()
+	_character_info_label.name = "SelectedHeroAbilities"
+	_character_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_character_info_label.custom_minimum_size = Vector2(0.0, 72.0)
+	_character_info_label.add_theme_font_size_override("font_size", 15)
+	_character_info_label.add_theme_color_override("font_color", Color(0.83, 0.91, 1.0))
+	stack.add_child(_character_info_label)
+	_on_character_selected(_character_select.selected)
 
 	_bots_check = CheckButton.new()
 	_bots_check.text = "Aktifkan BOT offline"
