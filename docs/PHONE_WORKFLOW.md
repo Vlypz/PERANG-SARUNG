@@ -1,20 +1,29 @@
 # Phone-only development and Android Debug builds
 
-This repository uses **Godot 4.7.2 stable**. You do not need Unity, Unity Hub, a PC editor, or a Unity license to manage this repository.
+This repository uses Godot 4.7.2 stable. You can manage the project and download Android builds entirely from your Android phone; Blender models are generated in GitHub Actions.
 
 ## Automatic Debug APK publishing
 
-A push to `main` that changes game source, tests, the export preset, or this workflow starts:
+A push to `main` that changes game source, Blender tools/assets, tests, export settings or this workflow starts:
 
-1. Godot import and script validation.
-2. Offline gameplay smoke tests, including configurable match sizes, 50-actor bot fill, difficulty levels, loadouts, progression rewards, settings, and bot-free training mode.
-3. Android Debug APK export on GitHub-hosted runners.
-4. APK artifact upload and a GitHub Release.
+1. Install Blender and generate the twelve rigged hero GLBs plus editable source archive.
+2. Import all character models and animations into Godot.
+3. Run Godot script validation, hero rig/animation checks, gameplay smoke tests and scene smoke run.
+4. Commit generated hero assets and upload their bundle between workflow jobs.
+5. Export Android ARM64 Debug APK, upload the artifact and publish a GitHub Release.
 
-From your Android phone, open the repository's **Actions** tab to monitor the run. After success, download the APK from **Artifacts** or open the matching GitHub Release. You can also manually request a build with **Actions → PERANG SARUNG — Godot V1.02 Android Debug → Run workflow**.
+From your Android phone, open the repository's **Actions** tab and monitor the latest **PERANG SARUNG — Godot V1.03 Android Debug** run. After success, download the APK from **Artifacts** or open the matching GitHub Release.
+
+## Character assets
+
+- Twelve Godot-ready GLB files live in `assets/characters/`.
+- The editable Blender source archive is `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`.
+- Each hero has a 23-bone rig and nine imported animation clips.
+- The generator is `tools/generate_heroes.py`; no local Blender installation is required for routine phone-based builds.
 
 ## Cloud build toolchain
 
+- Blender and Python NumPy
 - Godot 4.7.2 stable editor and matching official Android Debug export template
 - OpenJDK 17
 - Android SDK Platform 35
@@ -22,15 +31,13 @@ From your Android phone, open the repository's **Actions** tab to monitor the ru
 - Android NDK r28b
 - CMake 3.10.2.4988404
 
-Godot's official export documentation confirms the JDK/SDK requirements, the custom Android Debug template flow, and debug signing environment variables: https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html
-
-## Signing and safety
+## Signing and quality
 
 - Each workflow run creates a temporary Android Debug keystore.
-- It is intended for development/testing only, not Play Store publishing.
-- Never put private account passwords or production signing keys in source files.
-- The APK must still be installed and tested on physical Android devices.
+- The APK is intended for development/testing only, not Play Store publishing.
+- CI validates imports, scripts, hero rigs, animation clips, lobby preview and offline gameplay.
+- The APK still needs installation and performance testing on physical Android devices.
 
-## V1 boundary
+## Multiplayer boundary
 
-V1.02 is an offline bot-match build. Bots simulate up to 50 local actors. It is not an internet multiplayer release with 50 human players; dedicated servers, matchmaking, relay, and cross-device network testing remain separate milestones.
+V1.03 remains an offline bot-match build. Bots simulate up to 50 local actors. It is not an internet multiplayer release with 50 human players; dedicated servers, matchmaking, relay and cross-device network testing are separate milestones.
