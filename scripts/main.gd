@@ -838,10 +838,7 @@ func _on_use_item() -> void:
 func _on_jump() -> void:
 	if not is_instance_valid(local_player):
 		return
-	if local_player.perform_jump():
-		if is_instance_valid(game_audio):
-			game_audio.play_effect("jump")
-	else:
+	if not local_player.perform_jump():
 		hud.show_message("Lompatan perlu tanah dan stamina cukup")
 
 
@@ -923,6 +920,8 @@ func _finish_match(won: bool, placement: int) -> void:
 		return
 	match_finished = true
 	match_started = false
+	if won and is_instance_valid(local_player):
+		local_player.celebrate()
 	var dealt := int(local_player.damage_dealt) if is_instance_valid(local_player) else 0
 	profile_data = LocalProfile.record_match(profile_data, won, kills, placement, dealt)
 	if is_instance_valid(game_audio):
