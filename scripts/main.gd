@@ -4,297 +4,602 @@ const ACTOR_SCRIPT = preload("res://scripts/player_actor.gd")
 const ZONE_SCRIPT = preload("res://scripts/dynamic_safe_zone.gd")
 const HUD_SCRIPT = preload("res://scripts/mobile_hud.gd")
 const LOOT_SCRIPT = preload("res://scripts/loot_pickup.gd")
+const VEHICLE_SCRIPT = preload("res://scripts/vehicle_actor.gd")
 
 var local_player: PlayerActor
-var teammate: PlayerActor
-var opponents: Array[PlayerActor] = []
+var all_actors: Array[PlayerActor] = []
 var safe_zone: DynamicSafeZone
+var vehicles: Array[RideableVehicle] = []
 var hud: MobileHUD
 var active_mode: int = MatchRules.Mode.SQUAD
 var bots_enabled: bool = true
 var camera: Camera3D
+var camera_yaw: float = 0.0
+var camera_pitch: float = 0.28
+var match_started := false
+var match_finished := false
+var match_time := 0.0
+var ai_update_timer := 0.0
+var kills := 0
+var alive_count := 0
+var profile_data: Dictionary = {}
+var selected_character: Dictionary = {}
+var _selected_character_index: int = 0
+var _district_markers: Array[Label3D] = []
 
 
 func _ready() -> void:
+	randomize()
+	profile_data = LocalProfile.load_data()
 	_build_environment()
-	_build_arena()
-	_spawn_characters()
-	_build_safe_zone()
-	_spawn_loot()
+	_build_nusantara_map()
+	_spawn_vehicles()
 	_build_camera()
 	_build_hud()
+	hud.update_profile(profile_data)
 	_update_status()
 
 
 func _process(delta: float) -> void:
-	if is_instance_valid(local_player) and is_instance_valid(camera):
-		var camera_target := local_player.global_position + Vector3(0.0, 7.0, 10.5)
-		camera.global_position = camera.global_position.lerp(camera_target, minf(1.0, delta * 5.0))
-		camera.look_at(local_player.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	if not match_started or match_finished:
+		return
+	match_time += delta
+	ai_update_timer -= delta
+	if ai_update_timer <= 0.0:
+		ai_update_timer = 0.8
+		_refresh_bot_targets()
+	_update_match_state()
+	_update_status()
+	_update_camera(delta)
 
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.43, 0.67, 0.82)
+	environment.background_color = Color(0.46, 0.69, 0.82)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.72, 0.78, 0.82)
-	environment.ambient_light_energy = 0.8
+	environment.ambient_light_color = Color(0.78, 0.82, 0.86)
+	environment.ambient_light_energy = 0.9
 	world.environment = environment
 	add_child(world)
-
 	var sunlight := DirectionalLight3D.new()
 	sunlight.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sunlight.light_energy = 1.15
+	sunlight.light_energy = 1.2
 	sunlight.shadow_enabled = true
 	add_child(sunlight)
 
 
-func _build_arena() -> void:
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(160.0, 160.0)
-	ground.mesh = plane
-	ground.material_override = _material(Color(0.23, 0.42, 0.25))
-	add_child(ground)
+func _build_nusantara_map() -> void:
+	_add_ground(Vector3(0, -0.55, 0), Vector3(320, 1, 320), Color(0.23, 0.42, 0.25), "Pulau Nusantara")
+	_add_ground(Vector3(0, -0.38, 153), Vector3(320, 0.3, 16), Color(0.83, 0.72, 0.48), "Pantai")
+	_add_ground(Vector3(0, -0.48, 171), Vector3(320, 0.25, 28), Color(0.12, 0.42, 0.62), "Laut")
+	_add_ground(Vector3(-115, -0.35, -75), Vector3(65, 0.25, 70), Color(0.31, 0.48, 0.25), "Sawah")
+	_add_ground(Vector3(105, -0.34, 88), Vector3(72, 0.25, 68), Color(0.27, 0.42, 0.22), "Hutan")
 
-	var floor_body := StaticBody3D.new()
-	floor_body.name = "IslandGroundCollision"
-	var floor_shape := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = Vector3(160.0, 1.0, 160.0)
-	floor_shape.shape = box_shape
-	floor_shape.position.y = -0.55
-	floor_body.add_child(floor_shape)
-	add_child(floor_body)
+	_add_road(Vector3(0, 0.02, 0), Vector3(9, 0.08, 270))
+	_add_road(Vector3(0, 0.025, -28), Vector3(245, 0.08, 8))
+	_add_road(Vector3(-58, 0.03, 38), Vector3(8, 0.08, 210))
+	_add_road(Vector3(62, 0.03, 36), Vector3(8, 0.08, 210))
 
-	_add_building(Vector3(-15, 2.0, -13), Vector3(11, 4, 9), Color(0.75, 0.66, 0.48))
-	_add_building(Vector3(17, 2.2, -12), Vector3(10, 4.4, 10), Color(0.72, 0.76, 0.68))
-	_add_building(Vector3(-17, 1.8, 15), Vector3(9, 3.6, 8), Color(0.77, 0.61, 0.43))
-	_add_building(Vector3(18, 2.1, 16), Vector3(12, 4.2, 8), Color(0.62, 0.7, 0.74))
-	_add_building(Vector3(0, 1.5, -28), Vector3(14, 3, 7), Color(0.68, 0.57, 0.46))
+	# Kampung Nusantara — western district.
+	for i in range(9):
+		var x := -104.0 + float(i % 3) * 21.0
+		var z := -28.0 + float(i / 3) * 22.0
+		_add_house(Vector3(x, 0, z), Color(0.72, 0.58, 0.39), i % 2 == 0)
 
-	_add_tree(Vector3(-31, 0, -8))
-	_add_tree(Vector3(-28, 0, 18))
-	_add_tree(Vector3(31, 0, -20))
-	_add_tree(Vector3(29, 0, 22))
-	_add_tree(Vector3(0, 0, 34))
-	_add_tree(Vector3(-42, 0, 34))
-	_add_tree(Vector3(42, 0, -36))
+	# Town and market — north-east.
+	for i in range(8):
+		var x := 45.0 + float(i % 4) * 19.0
+		var z := -105.0 + float(i / 4) * 22.0
+		_add_building(Vector3(x, 0, z), Vector3(13, randf_range(7, 11), 13), Color(0.66, 0.71, 0.72))
+	_add_market_stalls(Vector3(-12, 0, -70))
 
+	# Rice fields, plantation and village details.
+	for i in range(8):
+		var x := -145.0 + float(i % 4) * 17.0
+		var z := -118.0 + float(i / 4) * 24.0
+		_add_rice_patch(Vector3(x, 0, z))
+	for i in range(44):
+		var x := randf_range(-145.0, 145.0)
+		var z := randf_range(-140.0, 130.0)
+		if absf(x) < 18.0 or absf(z) < 16.0:
+			continue
+		_add_tree(Vector3(x, 0, z))
+
+	# Industrial zone — south-east.
+	for i in range(5):
+		_add_building(Vector3(75 + i * 18, 0, 75), Vector3(15, 8, 18), Color(0.48, 0.52, 0.55))
+	_add_cylinder_prop(Vector3(125, 0, 105), 5.0, 12.0, Color(0.55, 0.58, 0.6))
+	_add_cylinder_prop(Vector3(140, 0, 105), 5.0, 12.0, Color(0.55, 0.58, 0.6))
+
+	# Coastal houses and low hills.
+	for i in range(5):
+		_add_house(Vector3(-65 + i * 28, 0, 112), Color(0.72, 0.55, 0.38), true)
+	_add_hill(Vector3(-112, -2, 70), Vector3(28, 15, 30))
+	_add_hill(Vector3(115, -2, -18), Vector3(34, 19, 42))
+
+	_add_district_marker("KAMPUNG NUSANTARA", Vector3(-105, 5, -6))
+	_add_district_marker("PASAR RAKYAT", Vector3(-10, 5, -74))
+	_add_district_marker("KOTA PESISIR", Vector3(82, 5, -93))
+	_add_district_marker("SAWAH HIJAU", Vector3(-122, 4, -135))
+	_add_district_marker("HUTAN TROPIS", Vector3(110, 4, 83))
+	_add_district_marker("KAWASAN INDUSTRI", Vector3(106, 5, 65))
+
+
+func _add_ground(at: Vector3, dimensions: Vector3, color: Color, object_name: String) -> void:
+	var body := StaticBody3D.new()
+	body.name = object_name
+	body.position = at
+	var shape_node := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	shape_node.shape = shape
+	body.add_child(shape_node)
+	var mesh_node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = dimensions
+	mesh_node.mesh = box
+	mesh_node.material_override = _material(color)
+	body.add_child(mesh_node)
+	add_child(body)
+
+
+func _add_road(at: Vector3, dimensions: Vector3) -> void:
 	var road := MeshInstance3D.new()
-	var road_mesh := BoxMesh.new()
-	road_mesh.size = Vector3(7.0, 0.08, 94.0)
-	road.mesh = road_mesh
-	road.position = Vector3(0.0, 0.045, 0.0)
-	road.material_override = _material(Color(0.27, 0.29, 0.3))
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	road.mesh = mesh
+	road.position = at
+	road.material_override = _material(Color(0.25, 0.28, 0.29))
 	add_child(road)
 
 
 func _add_building(at: Vector3, dimensions: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
-	body.position = at
+	body.position = at + Vector3(0, dimensions.y * 0.5, 0)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = dimensions
 	collision.shape = shape
 	body.add_child(collision)
-
 	var mesh_node := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
 	mesh_node.mesh = mesh
 	mesh_node.material_override = _material(color)
 	body.add_child(mesh_node)
-
 	var roof := MeshInstance3D.new()
 	var roof_mesh := BoxMesh.new()
-	roof_mesh.size = Vector3(dimensions.x + 0.6, 0.3, dimensions.z + 0.6)
+	roof_mesh.size = Vector3(dimensions.x + 0.8, 0.5, dimensions.z + 0.8)
 	roof.mesh = roof_mesh
-	roof.position.y = dimensions.y * 0.5 + 0.12
-	roof.material_override = _material(Color(0.34, 0.19, 0.13))
+	roof.position.y = dimensions.y * 0.5 + 0.25
+	roof.material_override = _material(Color(0.35, 0.2, 0.14))
 	body.add_child(roof)
 	add_child(body)
+
+
+func _add_house(at: Vector3, wall_color: Color, has_veranda: bool) -> void:
+	_add_building(at, Vector3(12, 5.5, 10), wall_color)
+	var roof := MeshInstance3D.new()
+	var roof_mesh := PrismMesh.new()
+	roof_mesh.size = Vector3(14, 3.2, 12)
+	roof.mesh = roof_mesh
+	roof.position = at + Vector3(0, 7.1, 0)
+	roof.material_override = _material(Color(0.35, 0.16, 0.11))
+	add_child(roof)
+	if has_veranda:
+		var veranda := MeshInstance3D.new()
+		var veranda_mesh := BoxMesh.new()
+		veranda_mesh.size = Vector3(4, 0.4, 5)
+		veranda.mesh = veranda_mesh
+		veranda.position = at + Vector3(0, 1.3, 7)
+		veranda.material_override = _material(Color(0.45, 0.31, 0.2))
+		add_child(veranda)
+
+
+func _add_market_stalls(origin: Vector3) -> void:
+	for i in range(7):
+		var stall := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(7, 2.8, 5)
+		stall.mesh = mesh
+		stall.position = origin + Vector3(float(i % 4) * 10.0, 1.4, float(i / 4) * 9.0)
+		stall.material_override = _material(Color(0.69, 0.48, 0.28))
+		add_child(stall)
+		var awning := MeshInstance3D.new()
+		var awning_mesh := BoxMesh.new()
+		awning_mesh.size = Vector3(7.8, 0.35, 5.8)
+		awning.mesh = awning_mesh
+		awning.position = stall.position + Vector3(0, 1.65, 0)
+		awning.material_override = _material([Color(0.74,0.18,0.16),Color(0.17,0.42,0.7),Color(0.75,0.62,0.22)][i % 3])
+		add_child(awning)
+
+
+func _add_rice_patch(at: Vector3) -> void:
+	var patch := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(13, 18)
+	patch.mesh = mesh
+	patch.position = at + Vector3(0, 0.08, 0)
+	patch.material_override = _material(Color(0.3, 0.56, 0.24))
+	add_child(patch)
+	for i in range(5):
+		_add_box_prop(at + Vector3(-5 + i * 2.5, 0.45, 0), Vector3(0.12, 0.8, 14), Color(0.42, 0.67, 0.3))
 
 
 func _add_tree(at: Vector3) -> void:
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.3
+	trunk_mesh.top_radius = 0.28
 	trunk_mesh.bottom_radius = 0.42
-	trunk_mesh.height = 3.8
+	trunk_mesh.height = 4.2
 	trunk.mesh = trunk_mesh
-	trunk.position = at + Vector3(0, 1.9, 0)
-	trunk.material_override = _material(Color(0.34, 0.22, 0.12))
+	trunk.position = at + Vector3(0, 2.1, 0)
+	trunk.material_override = _material(Color(0.32, 0.2, 0.12))
 	add_child(trunk)
-
-	for offset in [Vector3(0, 3.9, 0), Vector3(1.0, 3.4, 0), Vector3(-0.9, 3.5, 0.2), Vector3(0, 3.45, 0.9)]:
+	for offset in [Vector3(0, 4.1, 0), Vector3(1.1, 3.7, 0), Vector3(-1.0, 3.7, 0.25), Vector3(0, 3.7, 1.0)]:
 		var leaves := MeshInstance3D.new()
 		var leaf_mesh := SphereMesh.new()
-		leaf_mesh.radius = 1.45
+		leaf_mesh.radius = randf_range(1.25, 1.75)
 		leaf_mesh.height = 2.1
 		leaves.mesh = leaf_mesh
 		leaves.position = at + offset
-		leaves.material_override = _material(Color(0.12, 0.38, 0.19))
+		leaves.material_override = _material(Color(0.12, 0.37, 0.18))
 		add_child(leaves)
 
 
-func _spawn_characters() -> void:
-	local_player = ACTOR_SCRIPT.new()
-	local_player.setup(
-		"BIMA",
-		0,
-		active_mode,
-		true,
-		false,
-		Color(0.12, 0.34, 0.72),
-		Color(0.77, 0.12, 0.12),
-		Color(0.97, 0.72, 0.22),
-		Color(0.08, 0.055, 0.04)
-	)
-	local_player.position = Vector3(0, 0, 4)
-	add_child(local_player)
-
-	teammate = ACTOR_SCRIPT.new()
-	teammate.setup(
-		"SARI",
-		0,
-		active_mode,
-		false,
-		false,
-		Color(0.83, 0.33, 0.13),
-		Color(0.25, 0.2, 0.64),
-		Color(0.95, 0.77, 0.36),
-		Color(0.12, 0.07, 0.045)
-	)
-	teammate.position = Vector3(4, 0, 5)
-	add_child(teammate)
-
-	var bot_a := _create_opponent("Raka • Bot", Vector3(10, 0, -4), Color(0.24, 0.48, 0.36), Color(0.2, 0.12, 0.1))
-	var bot_b := _create_opponent("Naya • Bot", Vector3(-11, 0, 3), Color(0.54, 0.28, 0.64), Color(0.84, 0.38, 0.16))
-	opponents.append(bot_a)
-	opponents.append(bot_b)
+func _add_hill(at: Vector3, dimensions: Vector3) -> void:
+	var hill := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mesh.radial_segments = 12
+	mesh.rings = 8
+	hill.mesh = mesh
+	hill.scale = dimensions
+	hill.position = at
+	hill.material_override = _material(Color(0.25, 0.38, 0.22))
+	add_child(hill)
 
 
-func _create_opponent(label: String, at: Vector3, primary: Color, sarong: Color) -> PlayerActor:
-	var actor: PlayerActor = ACTOR_SCRIPT.new()
-	actor.setup(label, 1, active_mode, false, true, primary, sarong, Color(0.9, 0.7, 0.25), Color(0.07, 0.05, 0.04))
-	actor.position = at
-	actor.set_ai_target(local_player)
-	actor.set_bot_active(bots_enabled)
-	add_child(actor)
-	return actor
+func _add_cylinder_prop(at: Vector3, radius: float, height: float, color: Color) -> void:
+	var prop := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	prop.mesh = mesh
+	prop.position = at + Vector3(0, height * 0.5, 0)
+	prop.material_override = _material(color)
+	add_child(prop)
 
 
-func _build_safe_zone() -> void:
-	safe_zone = ZONE_SCRIPT.new()
-	safe_zone.name = "Dynamic Safe Zone"
-	safe_zone.position = Vector3.ZERO
-	add_child(safe_zone)
+func _add_box_prop(at: Vector3, dimensions: Vector3, color: Color) -> void:
+	var prop := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	prop.mesh = mesh
+	prop.position = at
+	prop.material_override = _material(color)
+	add_child(prop)
 
 
-func _spawn_loot() -> void:
-	_create_loot("medical-kit", "Kotak P3K", 60.0, Color(0.95, 0.28, 0.3), Vector3(3, 0, 0))
-	_create_loot("bandage", "Perban", 20.0, Color(0.88, 0.9, 0.9), Vector3(-3, 0, -2))
-	_create_loot("water-bottle", "Wadah Air", 15.0, Color(0.2, 0.65, 0.95), Vector3(0, 0, -6))
-	_create_loot("compass", "Kompas", 0.0, Color(0.95, 0.75, 0.2), Vector3(7, 0, 8))
-	_create_loot("binoculars", "Teropong Pengamatan", 0.0, Color(0.6, 0.72, 0.76), Vector3(-9, 0, 9))
-	_create_loot("signal-marker", "Penanda Lokasi", 0.0, Color(0.25, 0.85, 0.72), Vector3(14, 0, 5))
-	_create_loot("hand-fan", "Kipas Tradisional", 0.0, Color(0.95, 0.52, 0.24), Vector3(-14, 0, -4))
-	_create_loot("folding-mat", "Tikar Lipat", 0.0, Color(0.55, 0.34, 0.18), Vector3(5, 0, -17))
-	_create_loot("woven-protector", "Pelindung Anyaman", 0.0, Color(0.65, 0.46, 0.25), Vector3(-5, 0, 18))
-	_create_loot("backpack", "Tas Tambahan", 0.0, Color(0.24, 0.3, 0.35), Vector3(16, 0, -18))
-
-
-func _create_loot(item_id: String, label: String, healing: float, color: Color, at: Vector3) -> void:
-	var loot: LootPickup = LOOT_SCRIPT.new()
-	loot.configure(item_id, label, healing, color)
-	loot.position = at
-	add_child(loot)
+func _add_district_marker(label_text: String, at: Vector3) -> void:
+	var label := Label3D.new()
+	label.text = label_text
+	label.position = at
+	label.font_size = 48
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(1.0, 0.92, 0.66)
+	add_child(label)
+	_district_markers.append(label)
 
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
-	camera.name = "FollowCamera"
+	camera.name = "ThirdPersonCamera"
 	camera.current = true
-	camera.position = Vector3(0, 7, 14)
 	camera.fov = 72.0
 	add_child(camera)
-	camera.look_at(local_player.global_position + Vector3(0, 1, 0), Vector3.UP)
 
 
 func _build_hud() -> void:
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
-	hud.movement_changed.connect(local_player.set_mobile_input)
-	hud.action_pressed.connect(local_player.perform_action)
-	hud.revive_pressed.connect(_try_revive)
-	hud.item_pressed.connect(_use_item)
-	hud.mode_selected.connect(_change_mode)
-	hud.bots_toggled.connect(_toggle_bots)
-	local_player.stats_changed.connect(func(_actor: PlayerActor) -> void: _update_status())
-	local_player.action_feedback.connect(func(_actor: PlayerActor, message: String) -> void: hud.show_message(message))
-	for opponent in opponents:
-		opponent.action_feedback.connect(func(_actor: PlayerActor, message: String) -> void: hud.show_message(message))
+	hud.start_match.connect(_start_match)
+	hud.restart_pressed.connect(_restart_match)
+	hud.camera_look_changed.connect(_on_camera_look)
+	hud.action_pressed.connect(_on_action)
+	hud.skill_pressed.connect(_on_skill)
+	hud.ultimate_pressed.connect(_on_ultimate)
+	hud.revive_pressed.connect(_on_revive)
+	hud.item_pressed.connect(_on_use_item)
+	hud.vehicle_pressed.connect(_on_vehicle)
 
 
-func _try_revive() -> void:
-	if active_mode == MatchRules.Mode.SOLO:
-		hud.show_message("Mode Solo tidak memiliki revive")
-	elif teammate.life_state == PlayerActor.LifeState.KNOCKED_DOWN:
-		if local_player.try_revive(teammate):
-			hud.show_message("Proses revive dimulai: 6 detik")
-		else:
-			hud.show_message("Dekati rekan tim untuk revive")
-	else:
-		hud.show_message("Rekan tim belum knockdown")
-
-
-func _use_item() -> void:
-	if not local_player.use_healing_item():
-		hud.show_message("Tidak ada item pemulihan yang bisa digunakan")
-
-
-func _change_mode(mode: int) -> void:
+func _start_match(mode: int, use_bots: bool, character_index: int) -> void:
+	_clear_match()
 	active_mode = mode
-	local_player.match_mode = mode
-	teammate.match_mode = mode
-	teammate.visible = mode != MatchRules.Mode.SOLO
-	for opponent in opponents:
-		opponent.match_mode = mode
+	bots_enabled = use_bots
+	match_started = true
+	match_finished = false
+	match_time = 0.0
+	kills = 0
+	selected_character = CharacterCatalog.get_character(character_index)
+	selected_character["style"] = character_index
+	_selected_character_index = character_index
+	_spawn_match_roster()
+	_spawn_safe_zone()
+	_spawn_match_loot()
+	_refresh_bot_targets()
 	_update_status()
-	hud.show_message("Mode pertandingan: " + MatchRules.mode_name(mode))
+	hud.show_message("Pertandingan dimulai — cari perlengkapan dan bertahan!")
 
 
-func _toggle_bots(enabled: bool) -> void:
-	bots_enabled = enabled
-	for opponent in opponents:
-		opponent.set_bot_active(enabled)
-	hud.show_message("Bot " + ("diaktifkan" if enabled else "dinonaktifkan"))
+func _restart_match() -> void:
+	_start_match(active_mode, bots_enabled, _selected_character_index)
+
+
+func _clear_match() -> void:
+	for vehicle in vehicles:
+		if is_instance_valid(vehicle) and is_instance_valid(vehicle.driver):
+			vehicle.interact(vehicle.driver)
+	for actor in all_actors:
+		if is_instance_valid(actor):
+			actor.queue_free()
+	all_actors.clear()
+	if is_instance_valid(safe_zone):
+		safe_zone.queue_free()
+	safe_zone = null
+	for node in get_tree().get_nodes_in_group("loot"):
+		node.queue_free()
+	local_player = null
+
+
+func _spawn_match_roster() -> void:
+	var roster := CharacterCatalog.all_characters()
+	var local: PlayerActor = ACTOR_SCRIPT.new()
+	local.setup(selected_character, 0, active_mode, true, false)
+	local.position = Vector3(0, 0, 8)
+	add_child(local)
+	local_player = local
+	all_actors.append(local)
+
+	var team_size := MatchRules.team_size(active_mode)
+	var allies_needed := (team_size - 1) if bots_enabled else 0
+	var next_character := 1
+
+	for i in range(allies_needed):
+		var profile: Dictionary = roster[next_character % roster.size()].duplicate(true)
+		profile["style"] = next_character % 4
+		next_character += 1
+		var ally := _create_bot(profile, 0, _spawn_position(i, 16.0), true)
+		all_actors.append(ally)
+
+	if bots_enabled:
+		var bot_index := 0
+		while all_actors.size() < MatchRules.MAX_PLAYERS:
+			var team_id := 1 + int(bot_index / team_size)
+			var profile: Dictionary = roster[(next_character + bot_index) % roster.size()].duplicate(true)
+			profile["style"] = (next_character + bot_index) % 4
+			var bot := _create_bot(profile, team_id, _spawn_position(bot_index + 4, randf_range(42.0, 112.0)), false)
+			all_actors.append(bot)
+			bot_index += 1
+
+	for actor in all_actors:
+		actor.set_ai_context(all_actors)
+		actor.eliminated.connect(_on_actor_eliminated)
+		actor.stats_changed.connect(_on_actor_stats_changed)
+
+	alive_count = all_actors.size()
+
+
+func _create_bot(profile: Dictionary, assigned_team: int, at: Vector3, ally: bool) -> PlayerActor:
+	var bot: PlayerActor = ACTOR_SCRIPT.new()
+	bot.setup(profile, assigned_team, active_mode, false, true)
+	bot.position = at
+	bot.is_bot = true
+	bot.set_meta("is_ally_bot", ally)
+	add_child(bot)
+	return bot
+
+
+func _spawn_position(index: int, radius: float) -> Vector3:
+	var angle := float(index) * 2.399963 + randf_range(-0.25, 0.25)
+	var distance := radius + randf_range(-8.0, 8.0)
+	return Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
+
+
+func _refresh_bot_targets() -> void:
+	for actor in all_actors:
+		if is_instance_valid(actor) and actor.is_bot and actor.bot_active:
+			actor.set_ai_context(all_actors)
+
+
+func _spawn_safe_zone() -> void:
+	safe_zone = ZONE_SCRIPT.new()
+	safe_zone.name = "Dynamic Safe Zone"
+	safe_zone.starting_radius = 135.0
+	safe_zone.minimum_radius = 12.0
+	add_child(safe_zone)
+
+
+func _spawn_vehicles() -> void:
+	vehicles.clear()
+	for data in [
+		{"name":"Motor Kampung", "position":Vector3(-20, 0.0, -52)},
+		{"name":"Motor Pesisir", "position":Vector3(96, 0.0, 32)}
+	]:
+		var vehicle: RideableVehicle = VEHICLE_SCRIPT.new()
+		vehicle.vehicle_name = str(data["name"])
+		vehicle.position = data["position"]
+		add_child(vehicle)
+		vehicles.append(vehicle)
+
+
+func _spawn_match_loot() -> void:
+	var items := [
+		["medical-kit","Kotak P3K",60.0,"heal",60.0,Color(0.95,0.28,0.3)],
+		["bandage","Perban",25.0,"heal",25.0,Color(0.88,0.9,0.9)],
+		["water-bottle","Wadah Air",15.0,"ultimate",20.0,Color(0.2,0.65,0.95)],
+		["armor-one","Pelindung Dasar",0.0,"armor",1.0,Color(0.65,0.68,0.73)],
+		["armor-two","Pelindung Menengah",0.0,"armor",2.0,Color(0.3,0.62,0.78)],
+		["armor-three","Pelindung Premium",0.0,"armor",3.0,Color(0.75,0.58,0.25)],
+		["energy-drink","Minuman Energi",0.0,"speed",8.0,Color(0.32,0.78,0.66)],
+		["signal-marker","Penanda Lokasi",0.0,"ultimate",35.0,Color(0.25,0.85,0.72)],
+		["compass","Kompas",0.0,"ultimate",10.0,Color(0.95,0.75,0.2)],
+		["woven-protector","Pelindung Anyaman",0.0,"armor",1.0,Color(0.65,0.46,0.25)],
+		["hand-fan","Kipas Tradisional",0.0,"speed",5.0,Color(0.95,0.52,0.24)],
+		["folding-mat","Tikar Lipat",0.0,"heal",15.0,Color(0.55,0.34,0.18)]
+	]
+	for i in range(64):
+		var item: Array = items[i % items.size()]
+		var loot: LootPickup = LOOT_SCRIPT.new()
+		loot.add_to_group("loot")
+		loot.configure(str(item[0]),str(item[1]),float(item[2]),item[5],str(item[3]),float(item[4]))
+		loot.position = Vector3(randf_range(-132,132),0.0,randf_range(-128,135))
+		add_child(loot)
+
+
+func _on_camera_look(relative: Vector2) -> void:
+	camera_yaw -= relative.x * 0.004
+	camera_pitch = clampf(camera_pitch + relative.y * 0.003, 0.08, 0.62)
+	if is_instance_valid(local_player):
+		local_player.camera_yaw = camera_yaw
+
+
+func _update_camera(delta: float) -> void:
+	if not is_instance_valid(local_player):
+		return
+	var camera_target_actor := local_player
+	if local_player.life_state == PlayerActor.LifeState.ELIMINATED:
+		for actor in all_actors:
+			if actor.team_id == local_player.team_id and actor.life_state != PlayerActor.LifeState.ELIMINATED:
+				camera_target_actor = actor
+				break
+	var offset := Vector3(0, 5.2 + camera_pitch * 4.0, 9.0).rotated(Vector3.UP, camera_yaw)
+	var target_position := camera_target_actor.global_position + offset
+	camera.global_position = camera.global_position.lerp(target_position, minf(1.0, delta * 6.0))
+	camera.look_at(camera_target_actor.global_position + Vector3(0, 1.2, 0), Vector3.UP)
+
+
+func _on_action() -> void:
+	if is_instance_valid(local_player):
+		local_player.perform_action()
+
+
+func _on_skill() -> void:
+	if is_instance_valid(local_player):
+		local_player.perform_skill()
+
+
+func _on_ultimate() -> void:
+	if is_instance_valid(local_player):
+		local_player.perform_ultimate()
+
+
+func _on_revive() -> void:
+	if not is_instance_valid(local_player) or active_mode == MatchRules.Mode.SOLO:
+		hud.show_message("Mode Solo tidak memiliki revive")
+		return
+	for actor in all_actors:
+		if actor.team_id == local_player.team_id and actor.life_state == PlayerActor.LifeState.KNOCKED_DOWN:
+			if local_player.try_revive(actor):
+				hud.show_message("Proses revive dimulai: 6 detik")
+			else:
+				hud.show_message("Dekati rekan tim untuk revive")
+			return
+	hud.show_message("Tidak ada rekan tim yang knockdown")
+
+
+func _on_use_item() -> void:
+	if is_instance_valid(local_player) and not local_player.use_item():
+		hud.show_message("Tidak ada item yang bisa digunakan")
+
+
+func _on_vehicle() -> void:
+	if not is_instance_valid(local_player):
+		return
+	for vehicle in vehicles:
+		if is_instance_valid(vehicle) and vehicle.interact(local_player):
+			hud.show_message("Kendaraan berhasil digunakan")
+			return
+	hud.show_message("Dekati kendaraan untuk berinteraksi")
+
+
+func _on_actor_eliminated(actor: PlayerActor, killer: PlayerActor) -> void:
+	if is_instance_valid(killer):
+		killer.eliminations += 1
+		if killer == local_player:
+			kills += 1
+			hud.show_message("Eliminasi berhasil! Total: %d" % kills)
+	if actor == local_player:
+		hud.show_message("Kamu tereliminasi — kamera mengikuti rekan tim jika ada")
+	_update_match_state()
+
+
+func _on_actor_stats_changed(_actor: PlayerActor) -> void:
+	_update_status()
+
+
+func _update_match_state() -> void:
+	if match_finished:
+		return
+	alive_count = 0
+	var active_teams: Dictionary = {}
+	var local_team_alive := false
+	var local_placement_count := 0
+	for actor in all_actors:
+		if actor.life_state != PlayerActor.LifeState.ELIMINATED:
+			alive_count += 1
+			active_teams[actor.team_id] = true
+			if actor.team_id == local_player.team_id:
+				local_team_alive = true
+	if not local_team_alive:
+		_finish_match(false, 50 - alive_count + 1)
+	elif not bots_enabled:
+		return
+	elif active_teams.size() <= 1 and alive_count > 0:
+		_finish_match(true, 1)
+
+
+func _finish_match(won: bool, placement: int) -> void:
+	if match_finished:
+		return
+	match_finished = true
+	match_started = false
+	profile_data = LocalProfile.record_match(profile_data, won, kills, placement)
+	hud.update_profile(profile_data)
+	var title := "JUARA PULAU!" if won else "PERTANDINGAN SELESAI"
+	var result := "%s\nMode: %s\nPosisi: #%d\nEliminasi: %d\nWaktu: %02d:%02d\n+XP dan Koin tersimpan" % [
+		title, MatchRules.mode_name(active_mode), placement, kills,
+		int(match_time) / 60, int(match_time) % 60
+	]
+	hud.show_results(result)
 
 
 func _update_status() -> void:
-	if not is_instance_valid(hud) or not is_instance_valid(local_player):
+	if not is_instance_valid(hud):
 		return
-	var visible_count := 1
-	if teammate.visible:
-		visible_count += 1
-	for opponent in opponents:
-		if opponent.visible:
-			visible_count += 1
+	if not match_started:
+		hud.set_status("Pilih mode dan karakter untuk memulai.")
+		return
+	if not is_instance_valid(local_player):
+		return
+	var timer_text := "%02d:%02d" % [int(match_time) / 60, int(match_time) % 60]
 	hud.set_status(
-		"PERANG SARUNG  |  %s\n%s  |  Pemain demo: %d  |  Target match: %d" % [
-			MatchRules.mode_name(active_mode),
-			local_player.get_status_text(),
-			visible_count,
-			MatchRules.MAX_PLAYERS
+		"%s  •  %s  •  %d/50\n%s\nELIMINASI: %d  •  %s" % [
+			"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count,
+			local_player.get_status_text(), kills, timer_text
 		]
 	)
+	if is_instance_valid(safe_zone):
+		hud.update_minimap(local_player.global_position, local_player.team_id, all_actors, safe_zone.current_radius)
 
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.88
+	material.roughness = 0.86
 	return material

@@ -1,14 +1,14 @@
-; PERANG SARUNG — Godot project
-; Engine: Godot 4.7.2 stable
-; Renderer: Compatibility for broad Android device support
+; PERANG SARUNG — Godot 4.7.2 stable
+; V1 offline bot-match build, Android-first Compatibility renderer.
 
 config_version=5
 
 [application]
 config/name="PERANG SARUNG"
+config/version="1.0.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/description="3D battle royale prototype with Indonesian identity and non-weapon sarong-themed gameplay."
+config/description="Original Indonesian 3D offline battle arena with optional 50-actor bot matches and sarong-themed non-weapon gameplay."
 
 [display]
 window/size/viewport_width=1280

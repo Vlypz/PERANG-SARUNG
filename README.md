@@ -1,59 +1,50 @@
-# PERANG SARUNG
+# PERANG SARUNG — V1 Offline Battle Build
 
-**Engine: Godot 4.7.2 stable** · **Renderer: Compatibility** · **Primary target: Android**
+**Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Primary target:** Android
 
-PERANG SARUNG is an original 3D battle royale project with an Indonesian identity and stylized, non-graphic sarong-themed gameplay. It uses genre-level feature inspiration only; it does not copy Free Fire's protected characters, art, UI, names, or code.
+An original Indonesian 3D battle-arena game built around sarong-themed, stylized non-graphic game actions and non-weapon utility tools. Free Fire is only a broad genre-completeness reference; this project does not copy protected characters, assets, interface, branding, or code.
 
-## Open project
+## V1 gameplay included
 
-Open this repository folder in Godot 4.7.2 stable. The project entry file is `project.godot`; the main scene is `scenes/main.tscn`.
+- Solo, Duo, and Squad modes.
+- Optional offline bot fill up to 50 local match participants.
+- Bot-disabled mode is solo training (it does not silently add bots).
+- Twelve original hero profiles, with skill and ultimate categories.
+- Procedural low-poly hero models with distinct palette and outfit variations.
+- Third-person movement, virtual Android joystick, touch camera look.
+- Sarong-themed abstract short-range game action, cooldown, skills, and ultimate charge.
+- HP, armor tiers, knockdown, revive, elimination, and match results.
+- Dynamic shrinking safe zone and outside-zone pressure.
+- Loot pickup, eight-slot inventory, healing, armor, speed and ultimate-support items.
+- Twelve non-weapon support/utility item definitions.
+- Team-aware minimap and safe-zone ring.
+- Two rideable motor vehicles.
+- Procedurally generated Nusantara island blockout with kampung, town, market, rice fields, coastal area, forest, hills and industrial district.
+- Local profile, level/XP, coins, match record, wins, eliminations, rewards, replay.
+- Automated GitHub Actions validation and Android Debug APK publishing.
 
-The initial arena and characters are assembled from code when the main scene starts. No manual scene wiring is required.
+## Match rules
 
-## Run from a phone
-
-You can edit files and manage builds using GitHub from your Android phone. Godot itself is not required on the phone for cloud builds.
-
-1. Open this repository's **Actions** tab.
-2. Select **PERANG SARUNG — Godot Android Debug**.
-3. Tap **Run workflow**.
-4. Wait for validation and Android export jobs to complete.
-5. Download the APK from the workflow Artifacts or its GitHub Release.
-
-Godot is free and open source. The cloud workflow installs OpenJDK 17, Android SDK components, and the matching official Godot Android debug template automatically. See the official Godot Android export setup documentation: https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html
-
-## Current playable foundation
-
-- Procedurally generated 3D training arena with Indonesian-inspired environment blockout.
-- Two original starter hero blockout models: Bima and Sari.
-- Third-person movement using WASD or a virtual touch joystick.
-- On-screen action, revive, item-use, and match-mode controls.
-- Solo, Duo, and Squad rule selection.
-- Abstract health, armor, knockdown, revive, and elimination state logic.
-- Dynamic shrinking safe zone with outside-zone pressure.
-- Optional simple test bots.
-- Ten non-weapon utility/recovery loot pickups.
-
-## Official match rules
-
-- Target capacity: 50 players per match.
-- Modes: Solo, Duo, Squad.
-- Bots: optional.
-- Safe zone: dynamic and shrinking.
-- Solo: reaching zero HP results in immediate elimination.
-- Duo/Squad: reaching zero HP results in knockdown; a teammate can revive after six seconds.
-- HP after revive: 50.
+- 50 local participants maximum in bot-filled offline matches.
+- Solo: zero HP immediately eliminates.
+- Duo/Squad: zero HP enters knockdown; a teammate revive takes six seconds and restores 50 HP.
 - Starting HP: 200.
-- Armor tiers: 15%, 30%, and 45% abstract game damage reduction.
+- Armor tiers reduce abstract game damage by 15%, 30%, and 45%.
+- No firearms, blades, or weapon equipment. Sarong-based gameplay and non-weapon tools remain the identity.
 
-All combat values are fictional game mechanics. No firearms, blades, or weapon equipment are part of the game's design.
+## Build and download from a phone
 
-## Honest implementation status
+The repository automatically validates and exports an Android Debug APK when game source, tests, export settings, or the workflow changes on `main`.
 
-The current build is an early playable systems prototype, not a finished 50-player online battle royale. The local arena currently simulates a few actors only. Dedicated servers, real 50-player networking, production character meshes, full Nusantara Island map, complete inventory interface, vehicles, ranked, social systems, anti-cheat, and production polish remain future milestones.
+1. Open the repository's **Actions** tab.
+2. Select the latest **PERANG SARUNG — Godot V1 Android Debug** run.
+3. Wait for the validation and Android export jobs to complete.
+4. Download the APK from **Artifacts** or open the GitHub Release created by that run.
 
-The two starter characters are original procedural blockout models. They are not final high-detail hero models yet.
+You can also use **Actions → Run workflow** to request another build manually. Godot's official Android export guide documents the JDK/SDK setup and supported debug signing variables: https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html
 
-## Roadmap
+## Honest V1 boundary
 
-See [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md) for implemented systems and remaining milestones.
+V1 is an **offline bot-match build**, not an online 50-human multiplayer release. Bot fill simulates up to 50 local actors on one device. Dedicated authoritative servers, internet matchmaking, NAT traversal/relay, party/friends, voice chat, cloud account sync, anti-cheat, ranked seasons, store/battle pass services, and cross-device multiplayer are not part of V1; those need a separate backend and network/device tests.
+
+The 12 hero appearances and island are original procedural low-poly game assets. They are playable, replaceable blockout models/environment, not final high-detail Blender hero meshes, full skeletal/facial animation packages, or finished production map art. Do not treat the current APK as a store-ready release.

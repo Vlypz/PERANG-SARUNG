@@ -1,4 +1,4 @@
-name: PERANG SARUNG — Godot Android Debug
+name: PERANG SARUNG — Godot V1 Android Debug
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - "project.godot"
       - "scenes/**"
       - "scripts/**"
+      - "tests/**"
       - "export_presets.cfg"
       - ".github/workflows/android-debug.yml"
   workflow_dispatch:
@@ -20,7 +21,7 @@ env:
 
 jobs:
   validate:
-    name: Validate Godot project
+    name: Validate and smoke-test Godot V1
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,7 +39,7 @@ jobs:
           ln -sf "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
 
-      - name: Import, parse, and smoke-run
+      - name: Import, parse, run gameplay tests, and smoke-run scene
         shell: bash
         run: |
           set -euo pipefail
@@ -47,12 +48,11 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/import.log"; then exit 1; fi
           godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee "$RUNNER_TEMP/tests.log"
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/tests.log"; then exit 1; fi
-          godot --headless --path . --quit-after 8 2>&1 | tee "$RUNNER_TEMP/game.log"
+          godot --headless --path . --quit-after 12 2>&1 | tee "$RUNNER_TEMP/game.log"
           if grep -E "SCRIPT ERROR|Parse Error|Compile Error|ERROR:" "$RUNNER_TEMP/game.log"; then exit 1; fi
 
   android-debug:
-    name: Export Android Debug APK
-    if: github.event_name == 'workflow_dispatch'
+    name: Build and publish V1 Android Debug APK
     needs: validate
     runs-on: ubuntu-latest
     steps:
@@ -86,9 +86,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build_templates/android_debug.perfetto.apk
-          key: godot-4.7.2-android-debug-perfetto-template
+          key: godot-4.7.2-v1-android-debug-perfetto-template
 
-      - name: Download and verify official Godot Android template
+      - name: Download and verify official Godot Android debug template
         if: steps.android-template-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
@@ -99,7 +99,7 @@ jobs:
             -o build_templates/android_debug.perfetto.apk
           echo "7e480a90a763bbef7af2d9cc2873b094cc278d1ed26c13c0d2e72a36e4c815d0  build_templates/android_debug.perfetto.apk" | sha256sum --check
 
-      - name: Download Godot editor
+      - name: Download official Godot editor
         shell: bash
         run: |
           set -euo pipefail
@@ -108,9 +108,10 @@ jobs:
             -o "$RUNNER_TEMP/godot.zip"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
           chmod +x "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          ln -sf "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
 
-      - name: Prepare Android debug signing
+      - name: Prepare temporary Android debug signing key
         shell: bash
         run: |
           set -euo pipefail
@@ -123,7 +124,7 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Export APK
+      - name: Export Android Debug APK
         shell: bash
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/android/debug.keystore
@@ -133,21 +134,21 @@ jobs:
           set -euo pipefail
           mkdir -p build/android
           godot --headless --editor --path . --quit
-          godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-DEBUG.apk
-          test -s build/android/PERANG-SARUNG-DEBUG.apk
+          godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-V1-DEBUG.apk
+          test -s build/android/PERANG-SARUNG-V1-DEBUG.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PERANG-SARUNG-Godot-Android-Debug-${{ github.run_number }}
-          path: build/android/PERANG-SARUNG-DEBUG.apk
+          name: PERANG-SARUNG-V1-Android-Debug-${{ github.run_number }}
+          path: build/android/PERANG-SARUNG-V1-DEBUG.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: godot-android-debug-${{ github.run_number }}
-          name: PERANG SARUNG Godot Android Debug ${{ github.run_number }}
-          files: build/android/PERANG-SARUNG-DEBUG.apk
+          tag_name: perangsarung-v1-debug-${{ github.run_number }}
+          name: PERANG SARUNG V1 Android Debug ${{ github.run_number }}
+          files: build/android/PERANG-SARUNG-V1-DEBUG.apk
           generate_release_notes: true

@@ -4,7 +4,7 @@
 .export/
 .export_template/
 
-# Build outputs and temporary official export template
+# CI downloads and build outputs
 build/
 build_templates/
 dist/

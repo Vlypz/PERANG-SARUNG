@@ -1,51 +1,34 @@
-# PERANG SARUNG — Godot implementation roadmap
+# PERANG SARUNG V1 — scope and implementation status
 
-## Engine decision
+## Engine
+Godot 4.7.2 stable, Compatibility renderer, landscape Android Debug build.
 
-Official project engine: **Godot 4.7.2 stable**, using the Compatibility renderer for broad Android device support. Godot 4.8 is still a release candidate as of 11 December 2026, so the stable 4.7.2 line is pinned for reproducible builds. Official release archive: https://godotengine.org/download/archive/
-
-## Official match decisions
-
-- 50-player target.
+## Implemented V1 offline systems
 - Solo, Duo, Squad.
-- Bots optional.
-- Dynamic shrinking safe zone.
-- Solo: zero HP means immediate elimination.
-- Duo/Squad: zero HP means knockdown; teammate revive takes six seconds.
-- Revived HP: 50.
-- Starting HP: 200.
-- Armor tiers: 15%, 30%, and 45% abstract game damage reduction.
-- No firearms, blades, or weapon equipment. Keep the sarong theme.
+- Optional bot fill to 50 local match actors; bot-disabled mode is solo training.
+- Team assignment for Solo, Duo, and Squad bot matches.
+- Twelve original hero profiles with skill and ultimate categories.
+- Procedural low-poly hero blockout visuals and outfit variants.
+- Third-person movement, Android virtual joystick, and touch camera look.
+- Mobile controls for action, skill, ultimate, revive, item use, and vehicle entry/exit.
+- Abstract action damage, armor durability, HP, knockdown, revive, elimination.
+- Basic bot target selection, movement, and game-action logic.
+- Dynamic safe zone with phases and outside pressure.
+- Loot, eight-slot inventory, healing, armor, movement, and ultimate-support items.
+- Team-aware minimap and safe-zone display.
+- Two rideable motor vehicles.
+- Procedural Nusantara island districts and environmental props.
+- Local profile, XP, coins, match statistics, rewards, result screen, and replay.
+- GitHub Actions Godot validation, gameplay smoke tests, Android Debug export, artifact upload, and GitHub Release.
 
-## Implemented in the Godot foundation
+## Not included in V1 — requires separate infrastructure or production art
+- Real internet multiplayer with 50 human clients.
+- Dedicated authoritative server, global matchmaking, NAT traversal/relay, party and reconnect service.
+- Friends, clans, voice chat, moderation, cloud profile sync and anti-cheat service.
+- Ranked seasons, live event service, server-side economy, store purchases and battle pass.
+- Final high-detail Blender character models, full skeletal rigging, facial animation and bespoke animation packs.
+- Fully authored final Nusantara Island art, polished building interiors, vehicle models/handling polish and environmental audio.
+- Verified performance on a broad device matrix and production release signing.
 
-- Godot project, main scene, and code-generated 3D arena.
-- Two original procedural starter hero blockout models (Bima and Sari).
-- Keyboard and virtual joystick movement.
-- HUD with Solo/Duo/Squad selection, bot toggle, action, revive, and healing-item buttons.
-- Abstract HP and armor logic.
-- Solo elimination and Duo/Squad knockdown transitions.
-- Knockdown timeout and six-second teammate revive.
-- Dynamic safe-zone shrink and zone pressure.
-- Loot pickups and ten non-weapon tool/support item types.
-- Android export preset and GitHub Actions pipeline.
-
-## Next milestones
-
-1. Upgrade both starter hero blockout models to high-quality original hero-style 3D characters with proper rigs, facial expressions, animation controllers, cosmetics, and skill/ultimate presentations.
-2. Create the full Nusantara Island environment: villages, town, market, rice fields, coast, forest, hills, industrial area, interiors, and optimized LODs.
-3. Complete gameplay: sarong-themed action animations, movement polish, full inventory, equipment progression, interaction system, match flow, results, and spectator mode.
-4. Implement optional bots with better navigation, loot use, and team behavior.
-5. Add dedicated authoritative multiplayer supporting 50 clients, matchmaking, party, reconnect, replication, and server validation.
-6. Add vehicles, weather, day/night, dynamic events, audio, and environment interactions.
-7. Add account profile, friends, guild, text/voice communication, ranked, missions, battle pass, shop, and seasonal events.
-8. Perform device profiling, performance optimization, QA, privacy/security review, and signed release preparation.
-
-## Development quality rules
-
-- Build systems incrementally and keep code testable.
-- Do not label a feature complete until it is implemented and tested.
-- Preserve the Indonesian identity of PERANG SARUNG.
-- Do not copy Free Fire's protected designs, characters, assets, or UI.
-- Keep action stylized and non-graphic.
-- Treat the current arena and hero blockouts as development assets, not final art.
+## Quality rule
+A feature is complete only after its implementation and relevant tests pass. An Android APK is considered built only when GitHub Actions produces a non-empty APK artifact and a GitHub Release asset.

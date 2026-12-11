@@ -4,17 +4,15 @@ class_name PlayerActor
 signal stats_changed(actor: PlayerActor)
 signal life_state_changed(actor: PlayerActor, new_state: int)
 signal action_feedback(actor: PlayerActor, message: String)
+signal eliminated(actor: PlayerActor, by_actor: PlayerActor)
 
-enum LifeState {
-	ALIVE,
-	KNOCKED_DOWN,
-	ELIMINATED
-}
+enum LifeState { ALIVE, KNOCKED_DOWN, ELIMINATED }
 
 const MAX_HEALTH: float = 200.0
 const KNOCKDOWN_HEALTH: float = 100.0
 const REVIVE_HEALTH: float = 50.0
 const REVIVE_DURATION: float = 6.0
+const MAX_INVENTORY_SLOTS: int = 8
 
 @export var actor_name: String = "Pemain"
 @export var team_id: int = 0
@@ -23,6 +21,7 @@ const REVIVE_DURATION: float = 6.0
 @export var is_bot: bool = false
 @export var move_speed: float = 5.5
 
+var character_data: Dictionary = {}
 var current_health: float = MAX_HEALTH
 var armor_level: int = 0
 var armor_durability: float = 0.0
@@ -33,36 +32,37 @@ var damage_sequence: int = 0
 var revive_locked: bool = false
 var bot_active: bool = true
 var mobile_input: Vector2 = Vector2.ZERO
+var camera_yaw: float = 0.0
 var inventory: Dictionary = {}
+var eliminations: int = 0
+var ultimate_charge: float = 0.0
+var skill_cooldown: float = 0.0
+var ultimate_ready: bool = false
+var vehicle_mode: bool = false
+var active_vehicle: Node3D
 var _action_cooldown: float = 0.0
 var _bot_action_timer: float = 0.0
+var _ai_retarget_timer: float = 0.0
 var _ai_target: PlayerActor
-var _primary_color: Color = Color(0.12, 0.44, 0.78)
-var _sarong_color: Color = Color(0.8, 0.12, 0.12)
-var _accent_color: Color = Color(0.95, 0.72, 0.22)
-var _hair_color: Color = Color(0.08, 0.06, 0.05)
+var _ai_actors: Array = []
+var _roam_direction := Vector2.ZERO
+var _roam_timer := 0.0
+var _speed_boost_timer := 0.0
+var _guard_timer := 0.0
+var _guard_bonus := 0.0
+var _revive_token := 0
+var _base_speed := 5.5
+var _visual: HeroVisual
 
 
-func setup(
-	new_name: String,
-	new_team_id: int,
-	new_mode: int,
-	local_player: bool,
-	bot: bool,
-	primary: Color,
-	sarong: Color,
-	accent: Color,
-	hair: Color
-) -> void:
-	actor_name = new_name
+func setup(profile: Dictionary, new_team_id: int, new_mode: int, local_player: bool, bot: bool) -> void:
+	character_data = profile.duplicate(true)
+	actor_name = str(profile.get("name", "Pemain"))
 	team_id = new_team_id
 	match_mode = new_mode
 	is_local_player = local_player
 	is_bot = bot
-	_primary_color = primary
-	_sarong_color = sarong
-	_accent_color = accent
-	_hair_color = hair
+	_base_speed = move_speed
 
 
 func _ready() -> void:
@@ -70,10 +70,10 @@ func _ready() -> void:
 	floor_snap_length = 0.22
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	_build_collision()
-	var visual := HeroVisual.new()
-	visual.name = "HeroVisual"
-	add_child(visual)
-	visual.build(_primary_color, _sarong_color, _accent_color, _hair_color)
+	_visual = HeroVisual.new()
+	_visual.name = "HeroVisual"
+	add_child(_visual)
+	_visual.build(character_data)
 	stats_changed.emit(self)
 
 
@@ -91,14 +91,22 @@ func set_mobile_input(value: Vector2) -> void:
 	mobile_input = value.limit_length(1.0)
 
 
-func set_ai_target(target: PlayerActor) -> void:
-	_ai_target = target
+func set_vehicle_mode(enabled: bool, vehicle: Node3D = null) -> void:
+	vehicle_mode = enabled
+	active_vehicle = vehicle
+	if is_instance_valid(_visual):
+		_visual.visible = not enabled
+	set_physics_process(not enabled)
+
+
+func set_ai_context(actors: Array) -> void:
+	_ai_actors = actors
 
 
 func set_bot_active(enabled: bool) -> void:
 	bot_active = enabled
-	visible = enabled or not is_bot
-	set_physics_process(true)
+	visible = enabled if is_bot else true
+	set_physics_process(enabled if is_bot else true)
 
 
 func _physics_process(delta: float) -> void:
@@ -109,7 +117,7 @@ func _physics_process(delta: float) -> void:
 	if life_state == LifeState.KNOCKED_DOWN:
 		knockdown_time_left -= delta
 		if knockdown_time_left <= 0.0:
-			eliminate()
+			eliminate(null)
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 		velocity.y -= 24.0 * delta
@@ -117,107 +125,213 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_action_cooldown = maxf(0.0, _action_cooldown - delta)
-	var movement := Vector2.ZERO
+	skill_cooldown = maxf(0.0, skill_cooldown - delta)
+	_speed_boost_timer = maxf(0.0, _speed_boost_timer - delta)
+	_guard_timer = maxf(0.0, _guard_timer - delta)
+	if _guard_timer <= 0.0:
+		_guard_bonus = 0.0
 
+	var movement := Vector2.ZERO
 	if is_local_player:
 		movement = mobile_input
 		if movement.length_squared() < 0.01:
 			movement.x = float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
 			movement.y = float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
-	elif is_bot and bot_active and is_instance_valid(_ai_target):
-		var offset: Vector3 = _ai_target.global_position - global_position
-		offset.y = 0.0
-		if offset.length() > 2.6:
-			movement = Vector2(offset.normalized().x, offset.normalized().z)
-		else:
-			_bot_action_timer -= delta
-			if _bot_action_timer <= 0.0:
-				_ai_target.apply_game_damage(7.0)
-				_bot_action_timer = 2.2
-
-	var direction := Vector3(movement.x, 0.0, movement.y).limit_length(1.0)
-	velocity.x = direction.x * move_speed
-	velocity.z = direction.z * move_speed
-	if not is_on_floor():
-		velocity.y -= 24.0 * delta
+		var local_direction := Vector3(movement.x, 0.0, -movement.y).rotated(Vector3.UP, camera_yaw)
+		_apply_movement(local_direction, delta)
+	elif is_bot and bot_active:
+		_bot_update(delta)
 	else:
-		velocity.y = 0.0
+		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
+		_apply_gravity(delta)
+		move_and_slide()
 
+
+func _apply_movement(direction: Vector3, delta: float) -> void:
+	direction = direction.limit_length(1.0)
+	var speed := _base_speed * (1.45 if _speed_boost_timer > 0.0 else 1.0)
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	_apply_gravity(delta)
 	if direction.length_squared() > 0.015:
 		look_at(global_position + direction, Vector3.UP)
 	move_and_slide()
 
 
+func _apply_gravity(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= 24.0 * delta
+	else:
+		velocity.y = 0.0
+
+
+func _bot_update(delta: float) -> void:
+	_ai_retarget_timer -= delta
+	if _ai_retarget_timer <= 0.0 or not is_instance_valid(_ai_target) or _ai_target.life_state == LifeState.ELIMINATED:
+		_ai_target = _find_nearest_enemy()
+		_ai_retarget_timer = randf_range(0.55, 1.05)
+
+	var direction := Vector3.ZERO
+	if is_instance_valid(_ai_target):
+		var offset: Vector3 = _ai_target.global_position - global_position
+		offset.y = 0.0
+		var distance := offset.length()
+		if distance > 3.0:
+			direction = offset.normalized()
+		else:
+			_bot_action_timer -= delta
+			if _bot_action_timer <= 0.0:
+				_ai_target.apply_game_damage(randf_range(9.0, 14.0), self)
+				ultimate_charge = minf(100.0, ultimate_charge + 5.0)
+				_bot_action_timer = randf_range(1.8, 2.8)
+	else:
+		_roam_timer -= delta
+		if _roam_timer <= 0.0:
+			_roam_direction = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized()
+			_roam_timer = randf_range(2.0, 4.0)
+		direction = Vector3(_roam_direction.x, 0.0, _roam_direction.y)
+	_apply_movement(direction, delta)
+
+
+func _find_nearest_enemy() -> PlayerActor:
+	var nearest: PlayerActor
+	var nearest_distance := 999999.0
+	for node in _ai_actors:
+		if not is_instance_valid(node) or node == self:
+			continue
+		if not node is PlayerActor:
+			continue
+		var candidate := node as PlayerActor
+		if candidate.team_id == team_id or candidate.life_state == LifeState.ELIMINATED or not candidate.visible:
+			continue
+		var distance := global_position.distance_squared_to(candidate.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = candidate
+	return nearest
+
+
 func perform_action() -> void:
 	if life_state != LifeState.ALIVE or _action_cooldown > 0.0:
 		return
-	_action_cooldown = 0.75
-
+	_action_cooldown = 0.82
 	var selected: PlayerActor
-	var selected_distance := 2.8
+	var selected_distance := 3.2
 	for node in get_tree().get_nodes_in_group("players"):
-		if node == self or not node is PlayerActor:
+		if not node is PlayerActor or node == self:
 			continue
 		var candidate := node as PlayerActor
-		if candidate.team_id == team_id or candidate.life_state != LifeState.ALIVE or not candidate.visible:
+		if candidate.team_id == team_id or candidate.life_state == LifeState.ELIMINATED:
 			continue
 		var distance := global_position.distance_to(candidate.global_position)
 		if distance < selected_distance:
 			selected = candidate
 			selected_distance = distance
-
 	if selected != null:
-		selected.apply_game_damage(30.0)
-		action_feedback.emit(self, "Aksi berhasil mengenai " + selected.actor_name)
+		selected.apply_game_damage(38.0, self)
+		ultimate_charge = minf(100.0, ultimate_charge + 18.0)
+		action_feedback.emit(self, "Aksi sarung mengenai " + selected.actor_name)
 	else:
-		action_feedback.emit(self, "Tidak ada lawan di dekatmu")
+		action_feedback.emit(self, "Dekati lawan untuk menggunakan aksi")
 
 
-func apply_game_damage(points: float) -> void:
+func perform_skill() -> void:
+	if life_state != LifeState.ALIVE or skill_cooldown > 0.0:
+		return
+	skill_cooldown = 18.0
+	var skill_type := str(character_data.get("skill_type", "guard"))
+	match skill_type:
+		"heal":
+			restore_health(55.0)
+			action_feedback.emit(self, "Skill pemulihan digunakan")
+		"sprint":
+			_speed_boost_timer = 6.0
+			action_feedback.emit(self, "Kecepatan meningkat")
+		"scan":
+			action_feedback.emit(self, "Area sekitar berhasil dipindai")
+		_:
+			_guard_timer = 7.0
+			_guard_bonus = 0.22
+			action_feedback.emit(self, "Perlindungan sementara aktif")
+	ultimate_charge = minf(100.0, ultimate_charge + 8.0)
+
+
+func perform_ultimate() -> void:
+	if life_state != LifeState.ALIVE or ultimate_charge < 100.0:
+		action_feedback.emit(self, "Ultimate belum terisi penuh")
+		return
+	ultimate_charge = 0.0
+	var ultimate_type := str(character_data.get("ultimate_type", "team_guard"))
+	match ultimate_type:
+		"team_heal":
+			_apply_team_effect("heal", 65.0)
+			action_feedback.emit(self, "Ultimate pemulihan tim aktif")
+		"team_speed":
+			_apply_team_effect("speed", 8.0)
+			action_feedback.emit(self, "Ultimate kecepatan tim aktif")
+		"team_scan":
+			action_feedback.emit(self, "Pemetaan area untuk tim aktif")
+			_apply_team_effect("scan", 0.0)
+		_:
+			_apply_team_effect("guard", 0.3)
+			action_feedback.emit(self, "Perlindungan tim aktif")
+
+
+func _apply_team_effect(effect: String, value: float) -> void:
+	for node in get_tree().get_nodes_in_group("players"):
+		if not node is PlayerActor:
+			continue
+		var ally := node as PlayerActor
+		if ally.team_id != team_id or ally.life_state != LifeState.ALIVE:
+			continue
+		if global_position.distance_to(ally.global_position) > 18.0:
+			continue
+		match effect:
+			"heal":
+				ally.restore_health(value)
+			"speed":
+				ally._speed_boost_timer = value
+			"guard":
+				ally._guard_timer = 8.0
+				ally._guard_bonus = value
+
+
+func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor: bool = false) -> void:
 	if points <= 0.0 or life_state == LifeState.ELIMINATED:
 		return
-
 	damage_sequence += 1
 	if life_state == LifeState.KNOCKED_DOWN:
 		knockdown_health = maxf(0.0, knockdown_health - points)
 		if knockdown_health <= 0.0:
-			eliminate()
+			eliminate(attacker)
 		return
 
 	var reduction := 0.0
-	match armor_level:
-		1:
-			reduction = 0.15
-		2:
-			reduction = 0.30
-		3:
-			reduction = 0.45
+	if not ignore_armor and armor_durability > 0.0:
+		match armor_level:
+			1: reduction = 0.15
+			2: reduction = 0.30
+			3: reduction = 0.45
+		reduction *= clampf(armor_durability / 100.0, 0.0, 1.0)
+		reduction = minf(0.75, reduction + _guard_bonus)
 
-	reduction *= clampf(armor_durability / 100.0, 0.0, 1.0)
 	var absorbed := points * reduction
-	armor_durability = maxf(0.0, armor_durability - absorbed * 0.75)
-	if armor_durability <= 0.0:
-		armor_level = 0
-
+	if absorbed > 0.0:
+		armor_durability = maxf(0.0, armor_durability - absorbed * 0.8)
+		if armor_durability <= 0.0:
+			armor_level = 0
 	current_health = maxf(0.0, current_health - (points - absorbed))
 	stats_changed.emit(self)
 	if current_health <= 0.0:
 		if match_mode == MatchRules.Mode.SOLO:
-			eliminate()
+			eliminate(attacker)
 		else:
 			enter_knockdown()
 
 
 func apply_zone_pressure(points: float) -> void:
-	if life_state != LifeState.ALIVE or points <= 0.0:
-		return
-	current_health = maxf(0.0, current_health - points)
-	stats_changed.emit(self)
-	if current_health <= 0.0:
-		if match_mode == MatchRules.Mode.SOLO:
-			eliminate()
-		else:
-			enter_knockdown()
+	apply_game_damage(points, null, true)
 
 
 func enter_knockdown() -> void:
@@ -232,13 +346,15 @@ func enter_knockdown() -> void:
 	stats_changed.emit(self)
 
 
-func eliminate() -> void:
+func eliminate(attacker: PlayerActor = null) -> void:
 	if life_state == LifeState.ELIMINATED:
 		return
 	life_state = LifeState.ELIMINATED
 	current_health = 0.0
 	revive_locked = false
+	_revive_token += 1
 	life_state_changed.emit(self, life_state)
+	eliminated.emit(self, attacker)
 	stats_changed.emit(self)
 
 
@@ -249,27 +365,25 @@ func try_revive(target: PlayerActor) -> bool:
 		return false
 	if target.life_state != LifeState.KNOCKED_DOWN or target.revive_locked:
 		return false
-	if team_id != target.team_id or team_id < 0:
+	if team_id != target.team_id or team_id < 0 or global_position.distance_to(target.global_position) > 3.0:
 		return false
-	if global_position.distance_to(target.global_position) > 3.0:
-		return false
-
 	target.revive_locked = true
-	target._complete_revive_after(self, damage_sequence)
+	target._revive_token += 1
+	var token := target._revive_token
+	target._complete_revive_after(self, damage_sequence, token)
 	return true
 
 
-func _complete_revive_after(reviver: PlayerActor, starting_damage_sequence: int) -> void:
-	var reviver_start_position: Vector3 = reviver.global_position
+func _complete_revive_after(reviver: PlayerActor, start_damage_sequence: int, token: int) -> void:
 	await get_tree().create_timer(REVIVE_DURATION).timeout
-	if not is_instance_valid(self):
+	if not is_instance_valid(self) or token != _revive_token:
 		return
 	var valid_reviver := is_instance_valid(reviver)
 	if valid_reviver:
 		valid_reviver = (
 			reviver.life_state == LifeState.ALIVE
-			and reviver.damage_sequence == starting_damage_sequence
-			and reviver.global_position.distance_to(global_position) <= 3.2
+			and reviver.damage_sequence == start_damage_sequence
+			and reviver.global_position.distance_to(global_position) <= 3.5
 		)
 	if valid_reviver and life_state == LifeState.KNOCKED_DOWN:
 		life_state = LifeState.ALIVE
@@ -283,34 +397,68 @@ func _complete_revive_after(reviver: PlayerActor, starting_damage_sequence: int)
 		revive_locked = false
 
 
+func restore_health(points: float) -> void:
+	if life_state != LifeState.ALIVE or points <= 0.0:
+		return
+	current_health = minf(MAX_HEALTH, current_health + points)
+	stats_changed.emit(self)
+
+
 func set_armor(level: int, durability: float = 100.0) -> void:
 	armor_level = clampi(level, 0, 3)
 	armor_durability = clampf(durability, 0.0, 100.0) if armor_level > 0 else 0.0
 	stats_changed.emit(self)
 
 
-func collect_loot(item_id: String, display_name: String, healing_value: float = 0.0) -> void:
-	if item_id.is_empty():
-		return
-	var entry: Dictionary = inventory.get(item_id, {"name": display_name, "count": 0, "heal": healing_value})
-	entry["count"] = int(entry["count"]) + 1
-	entry["heal"] = healing_value
-	inventory[item_id] = entry
-	action_feedback.emit(self, "Mendapatkan " + display_name)
+func collect_loot(item_id: String, display_name: String, healing_value: float = 0.0, item_kind: String = "heal", item_value: float = 0.0) -> bool:
+	if item_id.is_empty() or life_state != LifeState.ALIVE:
+		return false
+	if inventory.has(item_id):
+		var current: Dictionary = inventory[item_id]
+		current["count"] = int(current.get("count", 0)) + 1
+		inventory[item_id] = current
+	elif inventory.size() < MAX_INVENTORY_SLOTS:
+		inventory[item_id] = {
+			"name":display_name, "count":1, "heal":healing_value,
+			"kind":item_kind, "value":item_value
+		}
+	else:
+		action_feedback.emit(self, "Tas penuh")
+		return false
+	action_feedback.emit(self, "Mengambil " + display_name)
+	return true
 
 
-func use_healing_item() -> bool:
-	if life_state != LifeState.ALIVE or current_health >= MAX_HEALTH:
+func use_item() -> bool:
+	if life_state != LifeState.ALIVE:
 		return false
 	for item_id in inventory.keys():
 		var entry: Dictionary = inventory[item_id]
-		if float(entry.get("heal", 0.0)) > 0.0 and int(entry.get("count", 0)) > 0:
-			current_health = minf(MAX_HEALTH, current_health + float(entry["heal"]))
-			entry["count"] = int(entry["count"]) - 1
+		if int(entry.get("count", 0)) <= 0:
+			continue
+		var kind := str(entry.get("kind", "heal"))
+		var value := float(entry.get("value", entry.get("heal", 0.0)))
+		match kind:
+			"heal":
+				if current_health >= MAX_HEALTH:
+					continue
+				restore_health(value)
+			"armor":
+				set_armor(int(value), 100.0)
+			"speed":
+				_speed_boost_timer = value
+			"ultimate":
+				ultimate_charge = minf(100.0, ultimate_charge + value)
+			_:
+				continue
+		entry["count"] = int(entry["count"]) - 1
+		if int(entry["count"]) <= 0:
+			inventory.erase(item_id)
+		else:
 			inventory[item_id] = entry
-			stats_changed.emit(self)
-			action_feedback.emit(self, "Item pemulihan digunakan")
-			return true
+		stats_changed.emit(self)
+		action_feedback.emit(self, str(entry.get("name", "Perlengkapan")) + " digunakan")
+		return true
 	return false
 
 
@@ -320,9 +468,7 @@ func get_status_text() -> String:
 		state_text = "KNOCKDOWN"
 	elif life_state == LifeState.ELIMINATED:
 		state_text = "TERELIMINASI"
-	return "%s  |  HP %d/%d  |  Armor %d" % [
-		state_text,
-		int(current_health),
-		int(MAX_HEALTH),
-		int(armor_durability)
+	return "%s  |  HP %d/%d  |  Armor %d  |  Ult %d%%" % [
+		state_text, int(current_health), int(MAX_HEALTH),
+		int(armor_durability), int(ultimate_charge)
 	]
