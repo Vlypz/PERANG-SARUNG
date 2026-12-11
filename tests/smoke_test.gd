@@ -112,6 +112,7 @@ func _initialize() -> void:
 	var hud = game_scene.get("hud")
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
 	if not _check(is_instance_valid(hud.get("_minimap")), "assertion at smoke_test.gd:103"): return
+	if not _check(hud.has_character_preview(), "Blender hero preview not displayed in lobby"): return
 	if not _check(game_scene.get_node_or_null("NusantaraWorldDetails") != null, "assertion at smoke_test.gd:104"): return
 	var character_info: Label = hud.get("_character_info_label")
 	if not _check(is_instance_valid(character_info), "assertion at smoke_test.gd:106"): return
@@ -121,5 +122,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.02 smoke tests passed: 12 hero abilities, 12 Blender-rigged hero models, seven imported animation clips per hero, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
+	print("PERANG SARUNG V1.02 smoke tests passed: 12 hero abilities, 12 Blender-rigged hero models, nine imported animation clips per hero including blink and talk facial clips, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
 	quit()
