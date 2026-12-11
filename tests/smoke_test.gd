@@ -6,6 +6,7 @@ const Catalog = preload("res://scripts/character_catalog.gd")
 const Profile = preload("res://scripts/local_profile.gd")
 const Progression = preload("res://scripts/progression_system.gd")
 const Settings = preload("res://scripts/local_settings.gd")
+const HeroVisualScript = preload("res://scripts/hero_visual.gd")
 
 
 func _initialize() -> void:
@@ -14,6 +15,22 @@ func _initialize() -> void:
 	assert(Rules.team_size(Rules.Mode.SQUAD) == 4)
 	assert(Rules.MAX_PLAYERS == 50)
 	assert(Catalog.all_characters().size() == 12)
+	for hero_profile in Catalog.all_characters():
+		assert(str(hero_profile.get("skill", "")).length() > 0)
+		assert(str(hero_profile.get("ultimate", "")).length() > 0)
+
+	var hero_visual = HeroVisualScript.new()
+	root.add_child(hero_visual)
+	hero_visual.build(Catalog.get_character(0))
+	await process_frame
+	assert(hero_visual.get_node_or_null("RigRoot/TorsoPivot/ArmL") != null)
+	assert(hero_visual.get_node_or_null("RigRoot/TorsoPivot/ArmR") != null)
+	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/LegL/Knee") != null)
+	hero_visual.play_action_animation()
+	assert(hero_visual.is_animation_active())
+	hero_visual.play_skill_animation()
+	assert(hero_visual.is_animation_active())
+	hero_visual.queue_free()
 
 	var solo = Actor.new()
 	solo.setup(Catalog.get_character(0), 0, Rules.Mode.SOLO, false, false)
@@ -76,9 +93,14 @@ func _initialize() -> void:
 	var hud = game_scene.get("hud")
 	assert(is_instance_valid(hud))
 	assert(is_instance_valid(hud.get("_minimap")))
+	assert(game_scene.get_node_or_null("NusantaraWorldDetails") != null)
+	var character_info: Label = hud.get("_character_info_label")
+	assert(is_instance_valid(character_info))
+	assert(character_info.text.contains("SKILL:"))
+	assert(character_info.text.contains("ULTIMATE:"))
 
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.01 smoke tests passed: match rules, heroes, damage, missions, achievements, rewards, settings, minimap, starter loadouts, configurable 50/24-player bot matches, and bot-free training.")
+	print("PERANG SARUNG V1.02 smoke tests passed: 12 hero abilities, articulated hero rig, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
 	quit()
