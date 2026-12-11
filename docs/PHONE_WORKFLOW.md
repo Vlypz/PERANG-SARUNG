@@ -1,43 +1,38 @@
 # Phone-only development and Android Debug builds
 
-This repository uses Godot 4.7.2 stable. You can manage the project and download Android builds entirely from your Android phone; Blender models are generated in GitHub Actions.
+This project uses Godot 4.7.2 stable. You can manage it and download Android builds from an Android phone; Blender assets are generated in GitHub Actions.
 
-## Automatic Debug APK publishing
+## Automatic V1.04 build
 
-A push to `main` that changes game source, Blender tools/assets, tests, export settings or this workflow starts:
+A push to `main` that changes game source, Blender tools/assets, tests, export settings or workflow starts:
 
-1. Install Blender and generate the twelve rigged hero GLBs plus editable source archive.
-2. Import all character models and animations into Godot.
-3. Run Godot script validation, hero rig/animation checks, gameplay smoke tests and scene smoke run.
-4. Commit generated hero assets and upload their bundle between workflow jobs.
-5. Export Android ARM64 Debug APK, upload the artifact and publish a GitHub Release.
+1. Install Blender and NumPy.
+2. Generate twelve rigged hero models and sixteen animation clips per hero.
+3. Import GLB files into Godot and run model, animation, gameplay and scene tests.
+4. Commit generated character assets and upload the asset bundle between jobs.
+5. Export Android ARM64 Debug APK, upload artifact and publish a GitHub Release.
 
-From your Android phone, open the repository's **Actions** tab and monitor the latest **PERANG SARUNG — Godot V1.03 Android Debug** run. After success, download the APK from **Artifacts** or open the matching GitHub Release.
+Open the repository's **Actions** tab to monitor **PERANG SARUNG — Godot V1.04 Android Debug**. After success, download the APK from **Artifacts** or open the matching GitHub Release.
+
+## V1.04 controls
+- Mobile: joystick, camera drag, AKSI, SKILL, ULTI, REVIVE, ITEM, KENDARAAN, LOMPAT and hold SPRINT.
+- Keyboard: WASD movement, Space to jump, Shift to sprint; right mouse drag for camera look.
+- Sprint and jump use a shared stamina meter.
 
 ## Character assets
+- Twelve GLB models are in `assets/characters/`.
+- Editable Blender source archive: `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`.
+- Generator: `tools/generate_heroes.py`.
+- Each hero has a 23-bone rig and sixteen animation clips.
 
-- Twelve Godot-ready GLB files live in `assets/characters/`.
-- The editable Blender source archive is `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`.
-- Each hero has a 23-bone rig and nine imported animation clips.
-- The generator is `tools/generate_heroes.py`; no local Blender installation is required for routine phone-based builds.
-
-## Cloud build toolchain
-
-- Blender and Python NumPy
-- Godot 4.7.2 stable editor and matching official Android Debug export template
+## Build toolchain
+- Blender + Python NumPy
+- Godot 4.7.2 stable and matching Android Debug export template
 - OpenJDK 17
-- Android SDK Platform 35
-- Android Build Tools 35.0.1
-- Android NDK r28b
-- CMake 3.10.2.4988404
+- Android SDK Platform 35, Build Tools 35.0.1
+- Android NDK r28b and CMake 3.10.2.4988404
 
-## Signing and quality
-
-- Each workflow run creates a temporary Android Debug keystore.
-- The APK is intended for development/testing only, not Play Store publishing.
-- CI validates imports, scripts, hero rigs, animation clips, lobby preview and offline gameplay.
-- The APK still needs installation and performance testing on physical Android devices.
+Debug APKs are for testing and are not production-signed. Cloud validation does not replace installation and performance testing on physical Android devices.
 
 ## Multiplayer boundary
-
-V1.03 remains an offline bot-match build. Bots simulate up to 50 local actors. It is not an internet multiplayer release with 50 human players; dedicated servers, matchmaking, relay and cross-device network testing are separate milestones.
+V1.04 remains an offline bot-match build. Bots simulate up to 50 local actors; internet multiplayer with 50 human players and dedicated servers is separate future work.
