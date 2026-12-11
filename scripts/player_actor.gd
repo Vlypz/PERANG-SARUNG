@@ -205,6 +205,7 @@ func _physics_process(delta: float) -> void:
 
 func _apply_movement(direction: Vector3, delta: float) -> void:
 	direction = direction.limit_length(1.0)
+	var was_airborne := not is_on_floor()
 	var speed_multiplier := 1.45 if _speed_boost_timer > 0.0 else (1.32 if is_sprinting else 1.0)
 	var speed := _base_speed * speed_multiplier
 	if is_bot:
@@ -215,6 +216,8 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 	if direction.length_squared() > 0.015:
 		look_at(global_position + direction, Vector3.UP)
 	move_and_slide()
+	if was_airborne and is_on_floor() and is_local_player:
+		action_feedback.emit(self, "Mendarat")
 
 
 func _apply_gravity(delta: float) -> void:
