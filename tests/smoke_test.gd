@@ -9,43 +9,51 @@ const Settings = preload("res://scripts/local_settings.gd")
 const HeroVisualScript = preload("res://scripts/hero_visual.gd")
 
 
+func _check(condition: bool, description: String) -> bool:
+	if condition:
+		return true
+	printerr("SMOKE TEST FAILURE: " + description)
+	quit(1)
+	return false
+
+
 func _initialize() -> void:
-	assert(Rules.team_size(Rules.Mode.SOLO) == 1)
-	assert(Rules.team_size(Rules.Mode.DUO) == 2)
-	assert(Rules.team_size(Rules.Mode.SQUAD) == 4)
-	assert(Rules.MAX_PLAYERS == 50)
-	assert(Catalog.all_characters().size() == 12)
+	if not _check(Rules.team_size(Rules.Mode.SOLO) == 1, "assertion at smoke_test.gd:21"): return
+	if not _check(Rules.team_size(Rules.Mode.DUO) == 2, "assertion at smoke_test.gd:22"): return
+	if not _check(Rules.team_size(Rules.Mode.SQUAD) == 4, "assertion at smoke_test.gd:23"): return
+	if not _check(Rules.MAX_PLAYERS == 50, "assertion at smoke_test.gd:24"): return
+	if not _check(Catalog.all_characters().size() == 12, "assertion at smoke_test.gd:25"): return
 	for hero_profile in Catalog.all_characters():
-		assert(str(hero_profile.get("skill", "")).length() > 0)
-		assert(str(hero_profile.get("ultimate", "")).length() > 0)
+		if not _check(str(hero_profile.get("skill", "")).length() > 0, "assertion at smoke_test.gd:27"): return
+		if not _check(str(hero_profile.get("ultimate", "")).length() > 0, "assertion at smoke_test.gd:28"): return
 
 	var hero_visual = HeroVisualScript.new()
 	root.add_child(hero_visual)
 	hero_visual.build(Catalog.get_character(0))
 	await process_frame
-	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmL") != null)
-	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmR") != null)
-	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/LegL/Knee") != null)
+	if not _check(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmL") != null, "assertion at smoke_test.gd:34"): return
+	if not _check(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmR") != null, "assertion at smoke_test.gd:35"): return
+	if not _check(hero_visual.get_node_or_null("RigRoot/Pelvis/LegL/Knee") != null, "assertion at smoke_test.gd:36"): return
 	hero_visual.play_action_animation()
-	assert(hero_visual.is_animation_active())
+	if not _check(hero_visual.is_animation_active(), "assertion at smoke_test.gd:38"): return
 	hero_visual.play_skill_animation()
-	assert(hero_visual.is_animation_active())
+	if not _check(hero_visual.is_animation_active(), "assertion at smoke_test.gd:40"): return
 	hero_visual.queue_free()
 
 	var solo = Actor.new()
 	solo.setup(Catalog.get_character(0), 0, Rules.Mode.SOLO, false, false)
 	root.add_child(solo)
 	solo.apply_game_damage(200.0)
-	assert(solo.life_state == Actor.LifeState.ELIMINATED)
+	if not _check(solo.life_state == Actor.LifeState.ELIMINATED, "assertion at smoke_test.gd:47"): return
 	solo.queue_free()
 
 	var squad = Actor.new()
 	squad.setup(Catalog.get_character(1), 1, Rules.Mode.SQUAD, false, false)
 	root.add_child(squad)
 	squad.apply_game_damage(200.0)
-	assert(squad.life_state == Actor.LifeState.KNOCKED_DOWN)
+	if not _check(squad.life_state == Actor.LifeState.KNOCKED_DOWN, "assertion at smoke_test.gd:54"): return
 	squad.set_armor(2, 100.0)
-	assert(is_equal_approx(squad.armor_durability, 100.0))
+	if not _check(is_equal_approx(squad.armor_durability, 100.0), "assertion at smoke_test.gd:56"): return
 	squad.queue_free()
 
 	var career := {
@@ -53,22 +61,22 @@ func _initialize() -> void:
 		"eliminations":0, "best_placement":50, "missions":[], "achievements":[]
 	}
 	Progression.record_match(career, true, 10, 1, 240)
-	assert(int(career["matches"]) == 1)
-	assert(int(career["wins"]) == 1)
-	assert(int(career["damage_dealt"]) == 240)
-	assert(career["achievements"].has("first_win"))
-	assert(career["achievements"].has("ten_eliminations"))
-	assert(Progression.claim_mission(career, "eliminations_10"))
-	assert(not Progression.claim_mission(career, "eliminations_10"))
-	assert(int(career["coins"]) > 0)
+	if not _check(int(career["matches"]) == 1, "assertion at smoke_test.gd:64"): return
+	if not _check(int(career["wins"]) == 1, "assertion at smoke_test.gd:65"): return
+	if not _check(int(career["damage_dealt"]) == 240, "assertion at smoke_test.gd:66"): return
+	if not _check(career["achievements"].has("first_win"), "assertion at smoke_test.gd:67"): return
+	if not _check(career["achievements"].has("ten_eliminations"), "assertion at smoke_test.gd:68"): return
+	if not _check(Progression.claim_mission(career, "eliminations_10"), "assertion at smoke_test.gd:69"): return
+	if not _check(not Progression.claim_mission(career, "eliminations_10"), "assertion at smoke_test.gd:70"): return
+	if not _check(int(career["coins"]) > 0, "assertion at smoke_test.gd:71"): return
 
 	var settings := Settings.load_data()
-	assert(float(settings.get("camera_sensitivity", 0.0)) > 0.0)
-	assert(int(settings.get("target_fps", 0)) >= 30)
+	if not _check(float(settings.get("camera_sensitivity", 0.0)) > 0.0, "assertion at smoke_test.gd:74"): return
+	if not _check(int(settings.get("target_fps", 0)) >= 30, "assertion at smoke_test.gd:75"): return
 
 	var profile := Profile.load_data()
-	assert(int(profile.get("level", 0)) >= 1)
-	assert(Profile.save_data(profile))
+	if not _check(int(profile.get("level", 0)) >= 1, "assertion at smoke_test.gd:78"): return
+	if not _check(Profile.save_data(profile), "assertion at smoke_test.gd:79"): return
 
 	var game_scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game_scene)
@@ -76,28 +84,28 @@ func _initialize() -> void:
 	game_scene.call("_start_match", Rules.Mode.SQUAD, true, 0)
 	await process_frame
 	var participants: Array = game_scene.get("all_actors")
-	assert(participants.size() == 50)
+	if not _check(participants.size() == 50, "assertion at smoke_test.gd:87"): return
 
 	game_scene.call("_start_match", Rules.Mode.DUO, true, 2, 24, 2, "armor-one")
 	await process_frame
 	participants = game_scene.get("all_actors")
-	assert(participants.size() == 24)
-	assert((participants[1] as PlayerActor).bot_difficulty == 2)
-	assert((participants[0] as PlayerActor).inventory.has("armor-one"))
+	if not _check(participants.size() == 24, "assertion at smoke_test.gd:92"): return
+	if not _check((participants[1] as PlayerActor).bot_difficulty == 2, "assertion at smoke_test.gd:93"): return
+	if not _check((participants[0] as PlayerActor).inventory.has("armor-one"), "assertion at smoke_test.gd:94"): return
 
 	game_scene.call("_start_match", Rules.Mode.SOLO, false, 0, 1, 0, "medical-kit")
 	await process_frame
 	participants = game_scene.get("all_actors")
-	assert(participants.size() == 1)
-	assert((participants[0] as PlayerActor).inventory.has("medical-kit"))
+	if not _check(participants.size() == 1, "assertion at smoke_test.gd:99"): return
+	if not _check((participants[0] as PlayerActor).inventory.has("medical-kit"), "assertion at smoke_test.gd:100"): return
 	var hud = game_scene.get("hud")
-	assert(is_instance_valid(hud))
-	assert(is_instance_valid(hud.get("_minimap")))
-	assert(game_scene.get_node_or_null("NusantaraWorldDetails") != null)
+	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
+	if not _check(is_instance_valid(hud.get("_minimap")), "assertion at smoke_test.gd:103"): return
+	if not _check(game_scene.get_node_or_null("NusantaraWorldDetails") != null, "assertion at smoke_test.gd:104"): return
 	var character_info: Label = hud.get("_character_info_label")
-	assert(is_instance_valid(character_info))
-	assert(character_info.text.contains("SKILL:"))
-	assert(character_info.text.contains("ULTIMATE:"))
+	if not _check(is_instance_valid(character_info), "assertion at smoke_test.gd:106"): return
+	if not _check(character_info.text.contains("SKILL:"), "assertion at smoke_test.gd:107"): return
+	if not _check(character_info.text.contains("ULTIMATE:"), "assertion at smoke_test.gd:108"): return
 
 	game_scene.queue_free()
 	await process_frame
