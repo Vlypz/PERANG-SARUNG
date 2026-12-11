@@ -212,6 +212,65 @@ func _build_map_details() -> void:
 	for palm_x in [-122.0, -92.0, -62.0, 92.0, 118.0, 140.0]:
 		_add_palm(detail_layer, Vector3(palm_x, 0.0, 132.0 + randf_range(-7.0, 5.0)))
 
+	# Street furniture and district-specific landmarks.
+	for bench_at in [Vector3(-94.0, 0.0, -16.0), Vector3(67.0, 0.0, -72.0), Vector3(34.0, 0.0, 24.0)]:
+		_add_detail_box(detail_layer, "KampungBench", Vector3(2.8, 0.18, 0.52), bench_at + Vector3(0, 0.72, 0), Color(0.4, 0.25, 0.13))
+		for leg_x in [-1.0, 1.0]:
+			_add_detail_box(detail_layer, "BenchLeg", Vector3(0.15, 0.72, 0.18), bench_at + Vector3(leg_x, 0.36, 0), Color(0.25, 0.19, 0.13))
+	_add_detail_box(detail_layer, "MarketSignBoard", Vector3(8.0, 1.2, 0.18), Vector3(-11.0, 4.0, -74.0), Color(0.18, 0.28, 0.22))
+	_add_detail_box(detail_layer, "TownBusStopRoof", Vector3(6.0, 0.22, 2.6), Vector3(112.0, 2.8, -56.0), Color(0.26, 0.35, 0.38))
+	for post_x in [-2.5, 2.5]:
+		_add_cylinder_detail(detail_layer, Vector3(112.0 + post_x, 0.0, -56.0), 0.08, 2.8, Color(0.2, 0.25, 0.28))
+	_add_detail_box(detail_layer, "BusStopBench", Vector3(4.2, 0.16, 0.48), Vector3(112.0, 0.72, -56.0), Color(0.38, 0.27, 0.18))
+
+	# Rice-field irrigation and walking paths add useful visual landmarks.
+	for channel_z in [-130.0, -106.0]:
+		_add_detail_box(detail_layer, "RiceIrrigationChannel", Vector3(68.0, 0.12, 0.7), Vector3(-112.0, 0.045, channel_z), Color(0.12, 0.38, 0.42))
+	for path_z in [-142.0, -94.0]:
+		_add_detail_box(detail_layer, "RiceFieldPath", Vector3(70.0, 0.12, 1.3), Vector3(-112.0, 0.08, path_z), Color(0.53, 0.43, 0.28))
+	_add_detail_box(detail_layer, "ScarecrowBody", Vector3(0.18, 1.8, 0.18), Vector3(-116.0, 1.0, -119.0), Color(0.35, 0.24, 0.14))
+	_add_detail_box(detail_layer, "ScarecrowArms", Vector3(2.0, 0.14, 0.15), Vector3(-116.0, 1.5, -119.0), Color(0.35, 0.24, 0.14))
+	_add_detail_box(detail_layer, "ScarecrowHat", Vector3(0.8, 0.15, 0.7), Vector3(-116.0, 2.1, -119.0), Color(0.3, 0.24, 0.12))
+
+	# Beach umbrellas and a small coastal service kiosk.
+	var umbrella_colors: Array[Color] = [Color(0.82, 0.26, 0.18), Color(0.88, 0.78, 0.4), Color(0.2, 0.48, 0.58), Color(0.82, 0.82, 0.75)]
+	for umbrella_index in range(4):
+		var umbrella_at := Vector3(-62.0 + umbrella_index * 35.0, 0.0, 150.0)
+		_add_cylinder_detail(detail_layer, umbrella_at, 0.07, 2.8, Color(0.42, 0.34, 0.22))
+		var canopy := MeshInstance3D.new()
+		var canopy_mesh := SphereMesh.new()
+		canopy_mesh.radius = 1.7
+		canopy_mesh.height = 0.62
+		canopy.mesh = canopy_mesh
+		canopy.scale = Vector3(1.0, 0.48, 1.0)
+		canopy.position = umbrella_at + Vector3(0.0, 2.72, 0.0)
+		canopy.material_override = _material(umbrella_colors[umbrella_index])
+		detail_layer.add_child(canopy)
+	_add_detail_box(detail_layer, "BeachKiosk", Vector3(6.0, 2.6, 4.0), Vector3(116.0, 1.3, 139.0), Color(0.7, 0.51, 0.31))
+	_add_detail_box(detail_layer, "BeachKioskAwning", Vector3(7.0, 0.24, 4.8), Vector3(116.0, 2.78, 139.0), Color(0.8, 0.33, 0.18))
+
+	# Low-cost grass clusters soften open ground around villages and road edges.
+	for grass_index in range(72):
+		var grass_x := randf_range(-146.0, 146.0)
+		var grass_z := randf_range(-142.0, 137.0)
+		if absf(grass_x) < 20.0 or absf(grass_z) < 17.0:
+			continue
+		_add_grass_tuft(detail_layer, Vector3(grass_x, 0.0, grass_z))
+
+
+func _add_grass_tuft(parent: Node3D, at: Vector3) -> void:
+	var grass_material := _material(Color(0.19, randf_range(0.35, 0.48), 0.18))
+	for blade_index in range(3):
+		var blade := MeshInstance3D.new()
+		var blade_mesh := CapsuleMesh.new()
+		blade_mesh.radius = 0.045
+		blade_mesh.height = randf_range(0.42, 0.78)
+		blade.mesh = blade_mesh
+		blade.position = at + Vector3(randf_range(-0.12, 0.12), blade_mesh.height * 0.48, randf_range(-0.12, 0.12))
+		blade.rotation_degrees = Vector3(randf_range(-12.0, 12.0), randf_range(0.0, 360.0), randf_range(-20.0, 20.0))
+		blade.material_override = grass_material
+		parent.add_child(blade)
+
 
 func _add_detail_box(parent: Node3D, label: String, dimensions: Vector3, at: Vector3, color: Color) -> void:
 	var prop := MeshInstance3D.new()
