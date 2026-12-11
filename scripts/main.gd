@@ -45,6 +45,7 @@ func _ready() -> void:
 	add_child(game_audio)
 	_apply_local_settings(settings_data)
 	_build_nusantara_map()
+	_build_map_details()
 	_spawn_vehicles()
 	_build_camera()
 	_build_hud()
@@ -73,6 +74,9 @@ func _build_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.78, 0.82, 0.86)
 	environment.ambient_light_energy = 0.9
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.62, 0.75, 0.79)
+	environment.fog_density = 0.0008
 	world.environment = environment
 	add_child(world)
 	sunlight = DirectionalLight3D.new()
@@ -139,6 +143,150 @@ func _build_nusantara_map() -> void:
 	_add_district_marker("KAWASAN INDUSTRI", Vector3(106, 5, 65))
 
 
+func _build_map_details() -> void:
+	var detail_layer := Node3D.new()
+	detail_layer.name = "NusantaraWorldDetails"
+	detail_layer.add_to_group("map_detail_layer")
+	add_child(detail_layer)
+
+	# A shallow decorative river, two crossings, and natural stone banks.
+	var river := MeshInstance3D.new()
+	river.name = "KaliNusantara"
+	var river_mesh := PlaneMesh.new()
+	river_mesh.size = Vector2(13.0, 142.0)
+	river.mesh = river_mesh
+	river.position = Vector3(-37.0, -0.018, 28.0)
+	var water_material := StandardMaterial3D.new()
+	water_material.albedo_color = Color(0.12, 0.43, 0.56, 0.92)
+	water_material.roughness = 0.24
+	water_material.metallic = 0.08
+	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	river.material_override = water_material
+	detail_layer.add_child(river)
+	for bank_side in [-1.0, 1.0]:
+		for index in range(18):
+			var stone := MeshInstance3D.new()
+			var stone_mesh := SphereMesh.new()
+			stone_mesh.radius = randf_range(0.32, 0.72)
+			stone_mesh.height = randf_range(0.3, 0.7)
+			stone.mesh = stone_mesh
+			stone.scale = Vector3(1.5, 0.55, 0.8)
+			stone.position = Vector3(-37.0 + bank_side * randf_range(6.9, 8.0), 0.05, -40.0 + index * 4.0)
+			stone.material_override = _material(Color(0.37, 0.4, 0.36))
+			detail_layer.add_child(stone)
+
+	for bridge_z in [-22.0, 43.0, 101.0]:
+		_add_detail_box(detail_layer, "JembatanKampung", Vector3(18.0, 0.42, 5.2), Vector3(-37.0, 0.22, bridge_z), Color(0.42, 0.27, 0.16))
+		for rail_side in [-1.0, 1.0]:
+			_add_detail_box(detail_layer, "BridgeRail", Vector3(18.0, 0.18, 0.16), Vector3(-37.0, 0.72, bridge_z + rail_side * 2.35), Color(0.28, 0.19, 0.13))
+		for plank_index in range(12):
+			_add_detail_box(detail_layer, "BridgePlank", Vector3(0.16, 0.035, 4.4), Vector3(-45.3 + plank_index * 1.5, 0.45, bridge_z), Color(0.64, 0.46, 0.27))
+
+	# Fences divide the village gardens and rice plots without blocking movement.
+	for fence_z in [-48.0, 22.0]:
+		_add_detail_box(detail_layer, "VillageFenceRail", Vector3(54.0, 0.13, 0.16), Vector3(-101.0, 0.82, fence_z), Color(0.43, 0.29, 0.17))
+		_add_detail_box(detail_layer, "VillageFenceRail", Vector3(54.0, 0.13, 0.16), Vector3(-101.0, 0.42, fence_z), Color(0.43, 0.29, 0.17))
+		for post_index in range(13):
+			_add_detail_box(detail_layer, "VillageFencePost", Vector3(0.18, 1.05, 0.2), Vector3(-128.0 + post_index * 4.5, 0.52, fence_z), Color(0.33, 0.22, 0.13))
+
+	# Warm street furniture and signboards give the market and town scale.
+	for lamp_position in [
+		Vector3(-18.0, 0.0, -78.0), Vector3(12.0, 0.0, -78.0),
+		Vector3(55.0, 0.0, -92.0), Vector3(92.0, 0.0, -92.0),
+		Vector3(52.0, 0.0, -18.0), Vector3(72.0, 0.0, 16.0)
+	]:
+		_add_street_lamp(detail_layer, lamp_position)
+	_add_detail_box(detail_layer, "MarketBench", Vector3(3.0, 0.18, 0.55), Vector3(-3.0, 0.72, -58.0), Color(0.39, 0.24, 0.13))
+	_add_detail_box(detail_layer, "MarketCrateA", Vector3(0.9, 0.9, 0.9), Vector3(8.0, 0.48, -64.0), Color(0.55, 0.34, 0.16))
+	_add_detail_box(detail_layer, "MarketCrateB", Vector3(0.8, 0.7, 0.8), Vector3(9.0, 0.38, -64.0), Color(0.62, 0.43, 0.22))
+
+	# Coastal pier, boat, palms and shoreline rocks.
+	_add_detail_box(detail_layer, "CoastalPier", Vector3(26.0, 0.42, 7.0), Vector3(42.0, 0.25, 145.0), Color(0.43, 0.3, 0.19))
+	for pier_index in range(7):
+		_add_detail_box(detail_layer, "PierPlank", Vector3(0.13, 0.04, 6.8), Vector3(30.0 + pier_index * 4.0, 0.49, 145.0), Color(0.67, 0.5, 0.31))
+	for pier_side in [-1.0, 1.0]:
+		for post_index in range(5):
+			_add_cylinder_detail(detail_layer, Vector3(30.0 + post_index * 6.0, 0.0, 145.0 + pier_side * 3.0), 0.16, 1.35, Color(0.29, 0.2, 0.13))
+	_add_detail_box(detail_layer, "FishingBoatHull", Vector3(7.0, 0.55, 1.65), Vector3(61.0, 0.22, 149.0), Color(0.24, 0.3, 0.32))
+	_add_detail_box(detail_layer, "FishingBoatSeat", Vector3(1.3, 0.55, 1.3), Vector3(61.0, 0.72, 149.0), Color(0.72, 0.42, 0.18))
+	for palm_x in [-122.0, -92.0, -62.0, 92.0, 118.0, 140.0]:
+		_add_palm(detail_layer, Vector3(palm_x, 0.0, 132.0 + randf_range(-7.0, 5.0)))
+
+
+func _add_detail_box(parent: Node3D, label: String, dimensions: Vector3, at: Vector3, color: Color) -> void:
+	var prop := MeshInstance3D.new()
+	prop.name = label
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	prop.mesh = mesh
+	prop.position = at
+	prop.material_override = _material(color)
+	parent.add_child(prop)
+
+
+func _add_cylinder_detail(parent: Node3D, at: Vector3, radius: float, height: float, color: Color) -> void:
+	var prop := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	prop.mesh = mesh
+	prop.position = at + Vector3(0.0, height * 0.5, 0.0)
+	prop.material_override = _material(color)
+	parent.add_child(prop)
+
+
+func _add_street_lamp(parent: Node3D, at: Vector3) -> void:
+	_add_cylinder_detail(parent, at, 0.09, 4.4, Color(0.2, 0.23, 0.23))
+	_add_detail_box(parent, "LampArm", Vector3(0.9, 0.09, 0.09), at + Vector3(0.38, 4.25, 0.0), Color(0.2, 0.23, 0.23))
+	var lamp := MeshInstance3D.new()
+	var lamp_mesh := SphereMesh.new()
+	lamp_mesh.radius = 0.24
+	lamp_mesh.height = 0.35
+	lamp.mesh = lamp_mesh
+	lamp.position = at + Vector3(0.72, 4.12, 0.0)
+	var lamp_material := StandardMaterial3D.new()
+	lamp_material.albedo_color = Color(1.0, 0.79, 0.42)
+	lamp_material.emission_enabled = true
+	lamp_material.emission = Color(1.0, 0.56, 0.2)
+	lamp_material.emission_energy_multiplier = 1.5
+	lamp.material_override = lamp_material
+	parent.add_child(lamp)
+
+
+func _add_palm(parent: Node3D, at: Vector3) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.17
+	trunk_mesh.bottom_radius = 0.31
+	trunk_mesh.height = 7.0
+	trunk.mesh = trunk_mesh
+	trunk.position = at + Vector3(0.0, 3.5, 0.0)
+	trunk.material_override = _material(Color(0.42, 0.29, 0.17))
+	parent.add_child(trunk)
+	for frond_index in range(8):
+		var angle := TAU * float(frond_index) / 8.0
+		var frond := MeshInstance3D.new()
+		var frond_mesh := CapsuleMesh.new()
+		frond_mesh.radius = 0.085
+		frond_mesh.height = 3.7
+		frond.mesh = frond_mesh
+		frond.position = at + Vector3(cos(angle) * 1.05, 6.45, sin(angle) * 1.05)
+		frond.rotation = Vector3(-0.82, angle, 0.58)
+		frond.material_override = _material(Color(0.13, 0.39, 0.2))
+		parent.add_child(frond)
+	for coconut_index in range(4):
+		var coconut := MeshInstance3D.new()
+		var coconut_mesh := SphereMesh.new()
+		coconut_mesh.radius = 0.18
+		coconut_mesh.height = 0.3
+		coconut.mesh = coconut_mesh
+		var coconut_angle := TAU * float(coconut_index) / 4.0
+		coconut.position = at + Vector3(cos(coconut_angle) * 0.28, 6.35, sin(coconut_angle) * 0.28)
+		coconut.material_override = _material(Color(0.37, 0.25, 0.12))
+		parent.add_child(coconut)
+
+
 func _add_ground(at: Vector3, dimensions: Vector3, color: Color, object_name: String) -> void:
 	var body := StaticBody3D.new()
 	body.name = object_name
@@ -188,6 +336,34 @@ func _add_building(at: Vector3, dimensions: Vector3, color: Color) -> void:
 	roof.position.y = dimensions.y * 0.5 + 0.25
 	roof.material_override = _material(Color(0.35, 0.2, 0.14))
 	body.add_child(roof)
+
+	# Facade details make every generated building readable at gameplay distance.
+	var facade_z := -dimensions.z * 0.5 - 0.045
+	var door_height := minf(2.15, dimensions.y * 0.48)
+	var door := MeshInstance3D.new()
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(minf(1.35, dimensions.x * 0.22), door_height, 0.075)
+	door.mesh = door_mesh
+	door.position = Vector3(0.0, -dimensions.y * 0.5 + door_height * 0.5, facade_z)
+	door.material_override = _material(Color(0.28, 0.16, 0.1))
+	body.add_child(door)
+	var window_width := minf(1.65, dimensions.x * 0.2)
+	var window_height := minf(1.2, dimensions.y * 0.22)
+	for side in [-1.0, 1.0]:
+		var window := MeshInstance3D.new()
+		var window_mesh := BoxMesh.new()
+		window_mesh.size = Vector3(window_width, window_height, 0.07)
+		window.mesh = window_mesh
+		window.position = Vector3(side * dimensions.x * 0.27, dimensions.y * 0.12, facade_z)
+		window.material_override = _material(Color(0.18, 0.39, 0.48))
+		body.add_child(window)
+		var sill := MeshInstance3D.new()
+		var sill_mesh := BoxMesh.new()
+		sill_mesh.size = Vector3(window_width + 0.16, 0.12, 0.14)
+		sill.mesh = sill_mesh
+		sill.position = window.position + Vector3(0.0, -window_height * 0.5 - 0.07, 0.015)
+		sill.material_override = _material(Color(0.78, 0.7, 0.55))
+		body.add_child(sill)
 	add_child(body)
 
 
@@ -395,7 +571,7 @@ func _spawn_match_roster() -> void:
 
 	for i in range(allies_needed):
 		var profile: Dictionary = roster[next_character % roster.size()].duplicate(true)
-		profile["style"] = next_character % 4
+		profile["style"] = next_character % 12
 		next_character += 1
 		var ally := _create_bot(profile, 0, _spawn_position(i, 16.0), true)
 		all_actors.append(ally)
@@ -405,7 +581,7 @@ func _spawn_match_roster() -> void:
 		while all_actors.size() < match_target_size:
 			var team_id := 1 + int(bot_index / team_size)
 			var profile: Dictionary = roster[(next_character + bot_index) % roster.size()].duplicate(true)
-			profile["style"] = (next_character + bot_index) % 4
+			profile["style"] = (next_character + bot_index) % 12
 			var bot := _create_bot(profile, team_id, _spawn_position(bot_index + 4, randf_range(42.0, 112.0)), false)
 			all_actors.append(bot)
 			bot_index += 1
