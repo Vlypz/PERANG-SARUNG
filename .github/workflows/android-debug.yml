@@ -1,5 +1,9 @@
 name: PERANG SARUNG — Godot V1.02 Android Debug
 
+concurrency:
+  group: perang-sarung-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -81,7 +85,20 @@ jobs:
           git add assets/characters
           if ! git diff --cached --quiet; then
             git commit -m "Add Blender-authored rigged PERANG SARUNG hero assets"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            branch="${GITHUB_REF_NAME}"
+            pushed=false
+            for attempt in 1 2 3; do
+              git fetch origin "${branch}"
+              git rebase "origin/${branch}"
+              if git push origin "HEAD:${branch}"; then
+                pushed=true
+                break
+              fi
+            done
+            if [ "$pushed" != "true" ]; then
+              echo "Unable to push generated hero assets after three fast-forward attempts."
+              exit 1
+            fi
           fi
 
       - name: Upload generated Blender hero assets for Android export
