@@ -137,62 +137,62 @@ func _build_hud() -> void:
 
 
 func _apply_modern_theme() -> void:
- var theme := Theme.new()
- var panel_style := StyleBoxFlat.new()
- panel_style.bg_color = Color(0.035, 0.075, 0.105, 0.94)
- panel_style.border_color = Color(0.18, 0.62, 0.74, 0.68)
- panel_style.set_border_width_all(1)
- panel_style.set_corner_radius_all(22)
- panel_style.content_margin_left = 18.0
- panel_style.content_margin_right = 18.0
- panel_style.content_margin_top = 16.0
- panel_style.content_margin_bottom = 16.0
- panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
- panel_style.shadow_size = 10
- panel_style.shadow_offset = Vector2(0.0, 4.0)
- theme.set_stylebox("panel", "PanelContainer", panel_style)
- var normal := _make_modern_button_style(Color(0.075, 0.15, 0.19, 0.96), Color(0.17, 0.47, 0.55, 0.7))
- var hover := _make_modern_button_style(Color(0.10, 0.25, 0.30, 1.0), Color(0.24, 0.78, 0.88, 0.95))
- var pressed := _make_modern_button_style(Color(0.04, 0.38, 0.47, 1.0), Color(0.38, 0.86, 0.94, 1.0))
- var disabled := _make_modern_button_style(Color(0.07, 0.10, 0.12, 0.8), Color(0.18, 0.25, 0.27, 0.6))
- for type_name in ["Button", "OptionButton"]:
-  theme.set_stylebox("normal", type_name, normal)
-  theme.set_stylebox("hover", type_name, hover)
-  theme.set_stylebox("pressed", type_name, pressed)
-  theme.set_stylebox("focus", type_name, hover)
-  theme.set_stylebox("disabled", type_name, disabled)
-  theme.set_color("font_color", type_name, Color(0.90, 0.97, 1.0))
-  theme.set_color("font_hover_color", type_name, Color(1.0, 1.0, 1.0))
-  theme.set_color("font_pressed_color", type_name, Color(0.95, 1.0, 1.0))
-  theme.set_color("font_disabled_color", type_name, Color(0.48, 0.58, 0.62))
-  theme.set_font_size("font_size", type_name, 16)
- var progress_bg := StyleBoxFlat.new()
- progress_bg.bg_color = Color(0.035, 0.075, 0.09, 0.94)
- progress_bg.set_corner_radius_all(8)
- var progress_fill := StyleBoxFlat.new()
- progress_fill.bg_color = Color(0.12, 0.78, 0.69, 1.0)
- progress_fill.set_corner_radius_all(8)
- theme.set_stylebox("background", "ProgressBar", progress_bg)
- theme.set_stylebox("fill", "ProgressBar", progress_fill)
- for control in [_game_root, _lobby, _result_panel, _missions_panel, _settings_panel]:
-  if is_instance_valid(control):
-   control.theme = theme
+	var theme := Theme.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.075, 0.105, 0.94)
+	panel_style.border_color = Color(0.18, 0.62, 0.74, 0.68)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(22)
+	panel_style.content_margin_left = 18.0
+	panel_style.content_margin_right = 18.0
+	panel_style.content_margin_top = 16.0
+	panel_style.content_margin_bottom = 16.0
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.22)
+	panel_style.shadow_size = 10
+	panel_style.shadow_offset = Vector2(0.0, 4.0)
+	theme.set_stylebox("panel", "PanelContainer", panel_style)
+	var normal := _make_modern_button_style(Color(0.075, 0.15, 0.19, 0.96), Color(0.17, 0.47, 0.55, 0.7))
+	var hover := _make_modern_button_style(Color(0.10, 0.25, 0.30, 1.0), Color(0.24, 0.78, 0.88, 0.95))
+	var pressed := _make_modern_button_style(Color(0.04, 0.38, 0.47, 1.0), Color(0.38, 0.86, 0.94, 1.0))
+	var disabled := _make_modern_button_style(Color(0.07, 0.10, 0.12, 0.8), Color(0.18, 0.25, 0.27, 0.6))
+	for type_name in ["Button", "OptionButton"]:
+		theme.set_stylebox("normal", type_name, normal)
+		theme.set_stylebox("hover", type_name, hover)
+		theme.set_stylebox("pressed", type_name, pressed)
+		theme.set_stylebox("focus", type_name, hover)
+		theme.set_stylebox("disabled", type_name, disabled)
+		theme.set_color("font_color", type_name, Color(0.90, 0.97, 1.0))
+		theme.set_color("font_hover_color", type_name, Color(1.0, 1.0, 1.0))
+		theme.set_color("font_pressed_color", type_name, Color(0.95, 1.0, 1.0))
+		theme.set_color("font_disabled_color", type_name, Color(0.48, 0.58, 0.62))
+		theme.set_font_size("font_size", type_name, 16)
+	var progress_bg := StyleBoxFlat.new()
+	progress_bg.bg_color = Color(0.035, 0.075, 0.09, 0.94)
+	progress_bg.set_corner_radius_all(8)
+	var progress_fill := StyleBoxFlat.new()
+	progress_fill.bg_color = Color(0.12, 0.78, 0.69, 1.0)
+	progress_fill.set_corner_radius_all(8)
+	theme.set_stylebox("background", "ProgressBar", progress_bg)
+	theme.set_stylebox("fill", "ProgressBar", progress_fill)
+	for control in [_game_root, _lobby, _result_panel, _missions_panel, _settings_panel]:
+		if is_instance_valid(control):
+			control.theme = theme
 
 
 func _make_modern_button_style(background: Color, border: Color) -> StyleBoxFlat:
- var style := StyleBoxFlat.new()
- style.bg_color = background
- style.border_color = border
- style.set_border_width_all(1)
- style.set_corner_radius_all(16)
- style.content_margin_left = 14.0
- style.content_margin_right = 14.0
- style.content_margin_top = 8.0
- style.content_margin_bottom = 8.0
- style.shadow_color = Color(0.0, 0.0, 0.0, 0.20)
- style.shadow_size = 5
- style.shadow_offset = Vector2(0.0, 2.0)
- return style
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(16)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.20)
+	style.shadow_size = 5
+	style.shadow_offset = Vector2(0.0, 2.0)
+	return style
 
 
 func _add_action_button(root: Control, label_text: String, left: float, top: float, right: float, bottom: float, callback: Callable) -> void:
