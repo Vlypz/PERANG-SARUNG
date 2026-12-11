@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Generate editable Blender hero sources and animated GLB assets for PERANG SARUNG."""
+from __future__ import annotations
+import argparse, math, os, sys
+import bpy
+from mathutils import Vector
+
+HEROES = [
+("bima","Bima","Penjaga",(0.12,.34,.72),(.76,.12,.13),(.98,.72,.20),(.055,.035,.025),(.55,.34,.22),0,0),
+("sari","Sari","Pendukung",(.84,.32,.14),(.24,.18,.62),(.98,.78,.36),(.075,.035,.02),(.72,.49,.34),1,1),
+("jaka","Jaka","Pelari",(.16,.48,.36),(.82,.58,.18),(.88,.84,.66),(.045,.028,.02),(.61,.40,.28),2,2),
+("ayu","Ayu","Pengamat",(.70,.28,.48),(.20,.42,.64),(.96,.76,.25),(.09,.045,.025),(.76,.55,.42),3,3),
+("bayu","Bayu","Penjaga",(.22,.42,.58),(.64,.18,.12),(.90,.72,.30),(.045,.03,.02),(.54,.34,.22),4,4),
+("citra","Citra","Pendukung",(.72,.40,.18),(.18,.48,.35),(.98,.82,.40),(.065,.035,.02),(.70,.48,.34),5,5),
+("raka","Raka","Pelari",(.36,.38,.68),(.78,.20,.20),(.90,.80,.42),(.035,.025,.018),(.60,.38,.26),6,0),
+("naya","Naya","Pengamat",(.78,.35,.52),(.25,.38,.70),(.98,.76,.31),(.10,.05,.03),(.76,.55,.42),7,2),
+("damar","Damar","Penjaga",(.36,.30,.22),(.56,.25,.15),(.83,.72,.45),(.04,.028,.02),(.48,.29,.19),8,4),
+("kirana","Kirana","Pendukung",(.66,.30,.72),(.16,.52,.58),(.95,.79,.43),(.07,.035,.02),(.74,.53,.40),9,1),
+("galang","Galang","Pelari",(.18,.50,.58),(.76,.42,.16),(.94,.82,.40),(.035,.023,.015),(.57,.37,.25),10,5),
+("intan","Intan","Pengamat",(.75,.30,.28),(.24,.42,.68),(.98,.78,.34),(.08,.04,.025),(.73,.51,.38),11,3),
+]
+PARTS=[]; COLLECTION=None; MATERIALS={}
+
+def rgba(c): return (*c,1.0)
+def mat(name,color,metallic=0.0,roughness=.68):
+    if name in MATERIALS: return MATERIALS[name]
+    m=bpy.data.materials.new(name); m.diffuse_color=rgba(color); m.use_nodes=True
+    bs=m.node_tree.nodes.get("Principled BSDF")
+    if bs:
+        bs.inputs["Base Color"].default_value=rgba(color); bs.inputs["Metallic"].default_value=metallic; bs.inputs["Roughness"].default_value=roughness
+    MATERIALS[name]=m; return m
+def move_obj(o):
+    for c in list(o.users_collection): c.objects.unlink(o)
+    COLLECTION.objects.link(o)
+def finish(o,bone,m,smooth=True):
+    bpy.context.view_layer.objects.active=o; o.select_set(True)
+    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); o.select_set(False)
+    if m: o.data.materials.append(m)
+    if smooth and hasattr(o.data,"polygons"):
+        for p in o.data.polygons: p.use_smooth=True
+    g=o.vertex_groups.new(name=bone)
+    if len(o.data.vertices): g.add(list(range(len(o.data.vertices))),1.0,"REPLACE")
+    o["deform_bone"]=bone; move_obj(o); PARTS.append(o); return o
+def sphere(n,loc,scale,bone,m,rot=None,segments=24,rings=16):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments,ring_count=rings,radius=1,location=loc)
+    o=bpy.context.object; o.name=n; o.scale=scale
+    if rot is not None: o.rotation_euler=rot
+    return finish(o,bone,m)
+def box(n,loc,scale,bone,m,bevel=.035,rot=None):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object; o.name=n; o.scale=scale
+    if rot is not None: o.rotation_euler=rot
+    bpy.context.view_layer.objects.active=o; bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
+    if bevel:
+        b=o.modifiers.new("Rounded_Edges","BEVEL"); b.width=bevel; b.segments=3
+        bpy.ops.object.modifier_apply(modifier=b.name)
+    return finish(o,bone,m)
+def segment(n,a,b,r,bone,m):
+    va,vb=Vector(a),Vector(b); d=vb-va
+    return sphere(n,(va+vb)*.5,(r,r,d.length*.62),bone,m,d.to_track_quat("Z","Y").to_euler())
+def cone(n,loc,r1,r2,depth,bone,m,vertices=48):
+    bpy.ops.mesh.primitive_cone_add(vertices=vertices,radius1=r1,radius2=r2,depth=depth,location=loc)
+    o=bpy.context.object; o.name=n; return finish(o,bone,m)
+def ring(n,loc,major,minor,bone,m):
+    bpy.ops.mesh.primitive_torus_add(major_segments=40,minor_segments=8,major_radius=major,minor_radius=minor,location=loc)
+    o=bpy.context.object; o.name=n; return finish(o,bone,m)
+def new_collection(hero_id):
+    global COLLECTION,PARTS
+    COLLECTION=bpy.data.collections.new("HERO_"+hero_id.upper()); bpy.context.scene.collection.children.link(COLLECTION); PARTS=[]
+def make_rig(hero_id):
+    data=bpy.data.armatures.new("RigData_"+hero_id); rig=bpy.data.objects.new("Rig_"+hero_id,data); COLLECTION.objects.link(rig)
+    bpy.context.view_layer.objects.active=rig; rig.select_set(True); bpy.ops.object.mode_set(mode="EDIT")
+    spec={"root":((0,0,.04),(0,0,.55),None),"hips":((0,0,.88),(0,0,1.18),"root"),
+          "spine":((0,0,1.08),(0,0,1.58),"hips"),"chest":((0,0,1.48),(0,0,1.82),"spine"),
+          "neck":((0,0,1.80),(0,0,1.98),"chest"),"head":((0,0,1.94),(0,0,2.32),"neck")}
+    for side,s in (("L",-1),("R",1)):
+        spec.update({
+          f"upper_arm.{side}":((s*.34,0,1.72),(s*.52,0,1.43),"chest"),
+          f"forearm.{side}":((s*.52,0,1.43),(s*.62,-.005,1.14),f"upper_arm.{side}"),
+          f"hand.{side}":((s*.62,-.005,1.14),(s*.63,-.025,1.0),f"forearm.{side}"),
+          f"thigh.{side}":((s*.16,0,1.04),(s*.17,0,.57),"hips"),
+          f"shin.{side}":((s*.17,0,.57),(s*.17,0,.15),f"thigh.{side}"),
+          f"foot.{side}":((s*.17,0,.16),(s*.17,-.20,.08),f"shin.{side}")})
+    created={}
+    for name,(head,tail,parent_name) in spec.items():
+        b=data.edit_bones.new(name); b.head=head; b.tail=tail
+        if parent_name: b.parent=created[parent_name]
+        if name=="root": b.use_deform=False
+        created[name]=b
+    bpy.ops.object.mode_set(mode="OBJECT"); rig.show_in_front=True; data.display_type="STICK"; rig["hero_id"]=hero_id
+    return rig
+def hair(style,skin,hair_m,accent):
+    sphere("HairCap",(0,0,2.22),(.255,.245,.17),"head",hair_m)
+    sphere("HairFront",(0,-.19,2.17),(.23,.075,.09),"head",hair_m)
+    if style in (0,4,6,8,10):
+        for s in (-1,1): sphere("HairTemple",(s*.205,-.005,2.11),(.075,.105,.16),"head",hair_m)
+    if style in (1,3,5,7,9,11):
+        for s in (-1,1): segment("LongHairSide",(s*.19,.035,2.18),(s*.22,.06,1.77),.095,"head",hair_m)
+    if style in (2,6,10,11): sphere("SweptFringe",(.07,-.22,2.20),(.19,.08,.08),"head",hair_m,(0,0,-.25))
+    if style in (3,5,7,9): segment("BackHair",(0,.17,2.15),(0,.22,1.63),.15,"head",hair_m)
+    if style in (3,7):
+        sphere("PonytailTie",(0,.24,1.95),(.10,.10,.075),"head",accent); segment("Ponytail",(0,.24,1.95),(0,.34,1.53),.07,"head",hair_m)
+    if style in (9,10): sphere("HairBun",(0,.20,2.29),(.12,.12,.12),"head",hair_m)
+    if style in (4,8): box("HeadBand",(0,0,2.18),(.48,.30,.075),"head",accent,.03)
+    if style in (6,10):
+        for i in range(5): sphere("HairTexture",(-.16+i*.08,-.06,2.32+(.025 if i%2 else 0)),(.07,.075,.095),"head",hair_m)
+def animations(rig):
+    clips={
+    "Idle":[(1,{}),(16,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,.025,0)}),(32,{}),(48,{"spine":(.015,0,0),"chest":(-.025,0,0),"head":(0,-.025,0)}),(64,{})],
+    "Run":[(1,{"upper_arm.L":(.62,0,.05),"upper_arm.R":(-.62,0,-.05),"thigh.L":(-.62,0,0),"thigh.R":(.62,0,0),"shin.L":(.42,0,0),"spine":(.08,0,0)}),(9,{"upper_arm.L":(-.62,0,-.05),"upper_arm.R":(.62,0,.05),"thigh.L":(.62,0,0),"thigh.R":(-.62,0,0),"shin.R":(.42,0,0),"spine":(.08,0,0)}),(17,{"upper_arm.L":(.62,0,.05),"upper_arm.R":(-.62,0,-.05),"thigh.L":(-.62,0,0),"thigh.R":(.62,0,0),"shin.L":(.42,0,0),"spine":(.08,0,0)})],
+    "SarungAction":[(1,{}),(5,{"upper_arm.R":(.55,0,-.15),"forearm.R":(-.35,0,0),"spine":(0,0,-.12)}),(9,{"upper_arm.R":(1.55,0,-.22),"forearm.R":(-.72,0,.08),"chest":(0,0,-.16),"hips":(0,0,-.10)}),(14,{"upper_arm.R":(-.30,0,.05),"forearm.R":(.15,0,0),"spine":(0,0,.06)}),(20,{})],
+    "Skill":[(1,{}),(8,{"upper_arm.L":(-.85,0,-.25),"upper_arm.R":(-.85,0,.25),"forearm.L":(-.25,0,0),"forearm.R":(-.25,0,0)}),(18,{"upper_arm.L":(-1.25,0,-.35),"upper_arm.R":(-1.25,0,.35),"forearm.L":(-.45,0,0),"forearm.R":(-.45,0,0),"chest":(-.08,0,0)}),(26,{})],
+    "Ultimate":[(1,{}),(8,{"upper_arm.L":(-.95,0,-.4),"upper_arm.R":(-.95,0,.4),"spine":(-.08,0,0)}),(17,{"upper_arm.L":(-1.65,0,-.55),"upper_arm.R":(-1.65,0,.55),"forearm.L":(-.35,0,0),"forearm.R":(-.35,0,0),"head":(-.12,0,0)}),(26,{"upper_arm.L":(-1.25,0,-.45),"upper_arm.R":(-1.25,0,.45)}),(36,{})],
+    "Hit":[(1,{}),(3,{"spine":(.10,0,.26),"chest":(.05,0,.18),"upper_arm.L":(-.2,0,-.15),"upper_arm.R":(-.2,0,.15)}),(8,{})],
+    "Knockdown":[(1,{}),(8,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)}),(20,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)})]}
+    rig.animation_data_create()
+    for clip,keys in clips.items():
+        action=bpy.data.actions.new(clip); rig.animation_data.action=action
+        for frame,pose in keys:
+            for bone in rig.pose.bones:
+                bone.rotation_mode="XYZ"; bone.rotation_euler=pose.get(bone.name,(0,0,0))
+                bone.keyframe_insert(data_path="rotation_euler",frame=frame,group=bone.name)
+        for curve in getattr(action,"fcurves",[]):
+            for point in curve.keyframe_points:
+                point.interpolation="BEZIER"; point.handle_left_type="AUTO_CLAMPED"; point.handle_right_type="AUTO_CLAMPED"
+    rig.animation_data.action=bpy.data.actions.get("Idle")
+def build_hero(hero):
+    hero_id,name,role,primary,sarong_col,accent_col,hair_col,skin_col,style,gear=hero
+    new_collection(hero_id); rig=make_rig(hero_id)
+    skin=mat("Skin",skin_col,roughness=.73); top=mat("Top_Cloth",primary,roughness=.78)
+    sarong=mat("Sarong_Cloth",sarong_col,roughness=.86); accent=mat("Embroidery",accent_col,.12,.48)
+    hair_m=mat("Hair",hair_col,roughness=.9); pants=mat("Trousers",(.075,.095,.12),roughness=.87)
+    shoe=mat("Footwear",(.035,.045,.055),roughness=.62); dark=mat("Seam_Detail",tuple(c*.48 for c in sarong_col),roughness=.82)
+    sphere("Torso_Main",(0,0,1.55),(.345,.235,.43),"chest",top); sphere("Lower_Torso",(0,0,1.27),(.30,.21,.22),"spine",top)
+    sphere("Chest_Panel",(0,-.205,1.57),(.235,.045,.23),"chest",top); sphere("Neck",(0,0,1.94),(.12,.12,.16),"neck",skin)
+    ring("Collar_Piping",(0,0,1.85),.14,.022,"chest",accent); ring("Shirt_Hem",(0,0,1.20),.285,.018,"spine",accent)
+    sphere("Face",(0,-.005,2.12),(.235,.205,.275),"head",skin)
+    eye=mat("Eye_Dark",(.018,.014,.012),roughness=.35)
+    for s in (-1,1):
+        sphere("Ear",(s*.235,0,2.12),(.055,.075,.09),"head",skin)
+        sphere("Eye",(s*.078,-.190,2.15),(.035,.020,.027),"head",eye,segments=16,rings=10)
+        box("Eyebrow",(s*.078,-.202,2.205),(.095,.027,.024),"head",hair_m,.01,(0,0,s*.08))
+    sphere("Nose",(0,-.211,2.09),(.042,.055,.065),"head",skin)
+    box("Mouth",(0,-.203,2.025),(.085,.018,.014),"head",dark,.006); sphere("Chin",(0,-.08,1.99),(.11,.115,.065),"head",skin)
+    hair(style,skin,hair_m,accent)
+    for side,s in (("L",-1),("R",1)):
+        sphere("Shoulder_Pad",(s*.36,0,1.72),(.18,.22,.18),f"upper_arm.{side}",top)
+        segment("Upper_Arm",(s*.37,0,1.69),(s*.51,-.005,1.43),.115,f"upper_arm.{side}",skin)
+        sphere("Sleeve_Cuff",(s*.50,-.003,1.46),(.115,.13,.105),f"upper_arm.{side}",accent)
+        segment("Forearm",(s*.51,-.005,1.43),(s*.62,-.025,1.14),.088,f"forearm.{side}",skin)
+        sphere("Wrist_Band",(s*.62,-.025,1.13),(.105,.10,.075),f"hand.{side}",accent)
+        sphere("Palm",(s*.63,-.035,1.04),(.085,.07,.105),f"hand.{side}",skin)
+        for f in range(4):
+            dx=(f-1.5)*.035; segment("Finger",(s*.63+dx,-.045,1.025),(s*.63+dx,-.055,.965),.018,f"hand.{side}",skin)
+        sphere("Thumb",(s*.55,-.055,1.045),(.026,.03,.06),f"hand.{side}",skin)
+    cone("Sarong_Wrap",(0,0,.96),.405,.285,.72,"hips",sarong)
+    ring("Sarong_Waist_Band",(0,0,1.305),.294,.036,"hips",accent); ring("Sarong_Hem_Border",(0,0,.61),.397,.028,"hips",accent)
+    ring("Sarong_Middle_Weave",(0,0,.83),.367,.012,"hips",dark)
+    for p in range(12):
+        a=math.tau*p/12; sphere("Sarong_Pleat",(math.sin(a)*.355,math.cos(a)*.355,.96),(.018,.018,.27),"hips",dark,(0,0,a),12,8)
+    box("Sarong_Knot",(.20,-.31,1.24),(.18,.10,.15),"hips",accent,.035,(0,0,-.25))
+    box("Sarong_Flap",(.23,-.33,1.04),(.13,.055,.36),"hips",sarong,.025,(0,0,-.12))
+    for side,s in (("L",-1),("R",1)):
+        sphere("Thigh_Trousers",(s*.16,0,.55),(.145,.16,.39),f"thigh.{side}",pants)
+        sphere("Knee_Panel",(s*.17,-.13,.55),(.10,.045,.105),f"thigh.{side}",accent)
+        segment("Shin",(s*.17,0,.52),(s*.17,0,.16),.105,f"shin.{side}",pants)
+        ring("Ankle_Trim",(s*.17,0,.18),.105,.018,f"shin.{side}",accent)
+        box("Shoe",(s*.17,-.075,.095),(.22,.39,.17),f"foot.{side}",shoe,.055)
+        box("Shoe_Sole",(s*.17,-.075,.035),(.225,.40,.045),f"foot.{side}",dark,.018)
+    if gear==0:
+        box("Chest_Badge",(.16,-.253,1.62),(.12,.025,.12),"chest",accent,.018)
+        ring("Shoulder_Trim",(.36,0,1.78),.14,.018,"upper_arm.R",accent)
+    elif gear==1:
+        box("Utility_Pack",(0,.225,1.49),(.34,.20,.42),"spine",accent,.06)
+        box("Pack_Flap",(0,-.265,1.71),(.18,.025,.11),"chest",accent,.015)
+    elif gear==2:
+        segment("CrossBody_Sash",(-.25,-.23,1.78),(.25,-.23,1.28),.035,"chest",accent)
+        sphere("Compass_Pendant",(.12,-.255,1.36),(.07,.035,.08),"spine",accent)
+    elif gear==3:
+        box("Shoulder_Scarf",(-.27,-.23,1.52),(.16,.06,.55),"chest",sarong,.04,(0,0,-.20))
+        box("Scarf_Pin",(-.27,-.27,1.77),(.10,.035,.09),"chest",accent,.02)
+    elif gear==4:
+        sphere("Woven_Shoulder_Guard",(.36,-.01,1.78),(.18,.20,.12),"upper_arm.R",accent)
+        box("Forearm_Weave",(-.58,-.09,1.30),(.12,.055,.21),"forearm.L",accent,.025)
+    elif gear==5:
+        box("Sport_Vest_Panel",(0,-.239,1.55),(.26,.035,.42),"chest",accent,.025)
+        for b in range(3): sphere("Vest_Button",(0,-.265,1.42+b*.11),(.018,.012,.018),"chest",dark,segments=12,rings=8)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in PARTS: o.select_set(True)
+    bpy.context.view_layer.objects.active=PARTS[0]; bpy.ops.object.join()
+    body=bpy.context.object; body.name="HeroMesh_"+hero_id; body.parent=rig
+    mod=body.modifiers.new("Hero_Armature","ARMATURE"); mod.object=rig; mod.use_deform_preserve_volume=True
+    body["hero_id"]=hero_id; body["hero_name"]=name; body["hero_role"]=role
+    animations(rig); rig["hero_name"]=name; rig["role"]=role
+    return rig,body
+def preview():
+    bpy.ops.object.camera_add(location=(4.6,-7.4,3.2),rotation=(math.radians(68),0,math.radians(30)))
+    cam=bpy.context.object; cam.name="Preview_Camera"; bpy.context.scene.camera=cam
+    bpy.ops.object.light_add(type="AREA",location=(1.5,-3.8,4.2))
+    light=bpy.context.object; light.name="Preview_Key_Light"; light.data.energy=480; light.data.shape="DISK"; light.data.size=4
+def export_glb(path,rig,body):
+    bpy.ops.object.select_all(action="DESELECT"); rig.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active=rig
+    bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=64
+    props={p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
+    opts={"filepath":path,"export_format":"GLB","use_selection":True,"export_apply":True,
+          "export_animations":True,"export_animation_mode":"ACTIONS","export_force_sampling":True,
+          "export_skins":True,"export_morph":False,"export_materials":"EXPORT","export_cameras":False,"export_lights":False}
+    bpy.ops.export_scene.gltf(**{k:v for k,v in opts.items() if k in props})
+def generate(out_dir):
+    os.makedirs(out_dir,exist_ok=True); src=os.path.join(out_dir,"source"); os.makedirs(src,exist_ok=True)
+    records=[]
+    for hero in HEROES:
+        bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
+        for c in list(bpy.data.collections): bpy.data.collections.remove(c)
+        for datablocks in (bpy.data.meshes,bpy.data.curves,bpy.data.armatures,bpy.data.actions,bpy.data.materials,bpy.data.cameras,bpy.data.lights):
+            for item in list(datablocks):
+                if item.users==0: datablocks.remove(item)
+        MATERIALS.clear()
+        rig,body=build_hero(hero); preview()
+        bpy.ops.object.select_all(action="DESELECT")
+        blend=os.path.join(src,hero[0]+".blend"); bpy.ops.wm.save_as_mainfile(filepath=blend,compress=True)
+        glb=os.path.join(out_dir,hero[0]+".glb"); export_glb(glb,rig,body)
+        if not os.path.isfile(glb) or os.path.getsize(glb)<20000: raise RuntimeError("Invalid generated GLB: "+glb)
+        records.append((hero[0],os.path.getsize(glb),os.path.getsize(blend)))
+        print("GENERATED",hero[0],"GLB",records[-1][1],"BLEND",records[-1][2])
+    with open(os.path.join(out_dir,"manifest.txt"),"w",encoding="utf-8") as f:
+        f.write("PERANG SARUNG - Blender rigged hero assets\nGLB: Godot-ready animated character model\n")
+        for hid,gs,bs in records: f.write(f"{hid}.glb\t{gs}\t{hid}.blend\t{bs}\n")
+    print("HERO_ASSET_COUNT",len(records))
+    if len(records)!=12: raise RuntimeError("Expected exactly 12 hero assets")
+def main():
+    argv=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    p=argparse.ArgumentParser(); p.add_argument("--output",default="assets/characters")
+    generate(os.path.abspath(p.parse_args(argv).output))
+if __name__=="__main__": main()
