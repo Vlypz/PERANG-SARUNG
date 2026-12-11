@@ -1,48 +1,35 @@
-# PERANG SARUNG — V1.01 scope and implementation status
+# PERANG SARUNG — V1.02 implementation status
 
-## Engine and target
-Godot 4.7.2 stable, Compatibility renderer, Android ARM64 Debug build. App version 1.01 (version code 2).
+## Workstream 1 — Heroes and animation
+- Twelve original character profiles with skill and ultimate definitions.
+- Articulated procedural hero rig: torso/head pivots, segmented arms and legs, elbows, knees, hands, shoes, sarong, hair variants, and outfit details.
+- Procedural idle, running, jumping, attack, skill, ultimate, hit-reaction, and knocked-down/eliminated poses.
+- Both the local character and bots trigger the correct action animation hooks.
+- Lobby character selector shows role, skill, and ultimate details.
 
-## Implemented offline systems
+## Workstream 2 — Nusantara world
+- Existing procedural regions: kampung, town, market, rice fields, coast, forest, hills, and industrial area.
+- New building facade details, river, stone riverbanks, three wooden footbridges, village fence lines, market props, street lamps, coastal pier, fishing boat, and coconut palms.
+- Fog and distance atmosphere improvements.
+- All new map geometry is runtime-generated. Final authored Blender map assets and complete building interiors remain future work.
 
-### Match and gameplay
-- Solo, Duo, Squad, and bot-free solo training.
-- Configurable offline match size: 12, 24, 36, or 50 local participants.
-- Three bot difficulty levels affecting movement and abstract action cadence/damage.
-- Team assignment for Solo, Duo, and Squad.
-- Twelve original hero profiles with skill and ultimate categories.
-- Third-person movement, connected Android virtual joystick, touch camera look, and persistent camera sensitivity.
-- Sarong-themed abstract short-range game action; no real-world weapon instructions or weapon equipment.
-- HP, armor durability, knockdown, revive, elimination, match results, and match replay.
-- Improved bot support: skill/ultimate use and attempted teammate revives.
-- Dynamic safe zone with phases and outside pressure.
-- Loot, eight-slot inventory, selectable starter loadouts, healing, armor, speed, and ultimate-support items.
-- Working team-aware minimap and safe-zone display.
-- Two rideable motor vehicles.
-- Procedural Nusantara island blockout with kampung, town, market, rice fields, coastal area, forest, hills, and industrial district.
+## Workstream 3 — Combat and game feel
+- Sarong-themed close-range action starts a visible attack pose.
+- Skills and ultimates use dedicated body poses and an expanding visual ring.
+- Damaged actors play a hit reaction and show floating damage feedback.
+- Existing health/armor, knockdown/revive, elimination, bots, loot, safe zone, vehicles, and results remain integrated.
+- No firearm, blade, explosive, or weapon equipment implementation.
 
-### Persistence and player experience
-- Local player profile, level/XP, coins, match statistics, wins, eliminations, best placement, best match eliminations, and damage dealt.
-- Four persistent offline missions with manually claimable XP/coin rewards.
-- Seven persistent offline achievements with one-time rewards.
-- Local settings persistence for camera sensitivity, master volume, and graphics/frame-rate preset.
-- Original runtime-generated ambience and synthesized action, skill, pickup, match-start, and match-end sound cues.
+## Workstream 4 — UI, progression, and integration
+- Hero ability information appears in the lobby when a character is selected.
+- Offline Solo/Duo/Squad, optional bot fill, participant size, bot difficulty, loadouts, minimap, missions, achievements, settings, career tracking, and results remain available.
+- CI smoke tests cover the new rig and animation hooks, map details, hero info panel, and existing core systems.
 
-### Build and quality
-- GitHub Actions Godot validation and smoke tests.
-- Android ARM64 Debug APK export, artifact upload, and versioned GitHub Release.
-- Smoke tests cover match rules, progression and rewards, settings, minimap creation, starter loadouts, selectable participant counts, bot difficulty, and the 50-actor limit.
+## Not yet implemented
+- High-detail Blender hero models, exported production skeletal rigs, facial blend-shapes, motion-captured or bespoke final animation packs.
+- Final authored terrain, buildings/interiors, materials, foliage, vehicle assets, recorded environmental audio/music and full optimization pass.
+- Online multiplayer with up to 50 human players, authoritative server, matchmaking, NAT traversal/relay, reconnect, party/friends/clans, voice/text chat and moderation, cloud save, server-side anti-cheat, ranked seasons, online leaderboards, events, purchases, connected battle pass.
+- Production signing and broad physical-device QA.
 
-## Not implemented — external infrastructure or production art required
-
-- Internet multiplayer with up to 50 human clients.
-- Dedicated authoritative server, matchmaking service, NAT traversal/relay, reconnect service, party formation, and cross-device synchronization.
-- Friends, clans, text/voice chat, moderation, cloud account/profile sync, and server-side anti-cheat.
-- Ranked seasons, online leaderboards, live events, server-side economy, purchases, and connected battle pass.
-- Final high-detail Blender character meshes, production skeletal rigs, facial animation, and bespoke animation packs.
-- Fully authored final Nusantara Island environment art, polished building interiors, final vehicle models/handling, and recorded environmental/music libraries.
-- Production signing and broad physical-device performance verification.
-
-## Release quality rule
-
-A feature is complete only when its implementation is connected to the game and relevant automated checks pass. An Android APK is considered built only when GitHub Actions produces a non-empty APK artifact and a GitHub Release asset. A successful cloud build does not substitute for installation and gameplay testing on physical Android devices.
+## Definition of done
+A feature is complete only when implementation is connected to the game and the relevant automated tests pass. An APK is built only when GitHub Actions produces a non-empty APK artifact and a GitHub Release asset. A successful cloud build does not substitute for installation and playtesting on physical Android devices.
