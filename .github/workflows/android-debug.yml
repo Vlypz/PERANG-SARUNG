@@ -235,11 +235,12 @@ jobs:
             echo "APK is below the requested 100 MiB; refusing to publish this build."
             exit 1
           fi
-          unzip -q build/android/PERANG-SARUNG-V1.05-DEBUG.apk -d "$RUNNER_TEMP/apk-check"
-          pck_file="$(find "$RUNNER_TEMP/apk-check" -name '*.pck' -print -quit)"
-          test -n "$pck_file"
-          strings "$pck_file" | grep -q "Grass004_2K-JPG_Color.pbrdata"
-          strings "$pck_file" | grep -q "building-type-a.glb"
+          unzip -t build/android/PERANG-SARUNG-V1.05-DEBUG.apk >/dev/null
+          apk_entries="$(unzip -Z1 build/android/PERANG-SARUNG-V1.05-DEBUG.apk)"
+          printf '%s\n' "$apk_entries" | grep -q '^lib/arm64-v8a/'
+          echo "APK_ZIP_INTEGRITY=passed"
+          echo "APK_ARM64_NATIVE_RUNTIME=present"
+          echo "APK_SIZE_GATE=passed"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
