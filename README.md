@@ -1,63 +1,61 @@
-# PERANG SARUNG — V1.03 Android Debug
+# PERANG SARUNG — V1.04 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
-**App version:** 1.03 · **Build type:** Debug · **Game mode:** Offline bot match
+**App version:** 1.04 · **Build type:** Debug · **Game mode:** Offline bot match
 
-PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale games are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
+PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale titles are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
 
-## V1.03 character-art upgrade
+## V1.04 — character motion, gameplay and world pass
 
-- Twelve separate original hero models authored by a Blender generation pipeline and imported as Godot-ready GLB scenes.
-- Each hero has a 23-bone armature, skinned mesh, unique outfit palette, hair silhouette, accessories and sarong details.
-- Facial construction includes eyes, iris/pupils, brows, eyelids, jaw and mouth geometry.
-- The clothing materials use procedural PBR fabric grain and bump detail for shirt, trousers and sarong cloth.
-- Nine animation clips are exported per hero: Idle (with an idle blink), Run, SarungAction, Skill, Ultimate, Hit, Knockdown, Blink and Talk.
-- The local player and bots load the same imported Blender hero assets. Action, skill, ultimate, hit and knockdown states select the matching imported clip.
-- The lobby has a rotating, lit 3D preview of the selected hero and shows its role, skill and ultimate.
-- Editable Blender source projects for all 12 heroes are included in `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`. The individual GLB files in `assets/characters/` are what the game imports.
+### 1. Character models and animation
+- Twelve separate Blender-generated hero models with 23-bone armatures, skinned meshes, facial geometry and distinct outfits.
+- PBR woven fabric materials and additional sarong diamond/hem details.
+- Sixteen exported clips per hero: Idle, Walk, Run, Sprint, Jump, Fall, Land, Revive, Victory, SarungAction, Skill, Ultimate, Hit, Knockdown, Blink and Talk.
+- The game selects locomotion, airborne, landing, action, revive, victory and facial animation clips from actual player/bot state.
+- Lobby 3D hero preview remains available with idle rotation and optimized hidden rendering.
+- Editable Blender source archive: `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`.
 
-These are original stylized 3D game characters with actual armatures and animation data—not the old primitive-only character blockouts. They are not yet photorealistic hand-sculpted production characters, motion-captured animation, facial blend-shapes, or likenesses of any external reference photos that are not present in this repository.
+### 2. Touch gameplay and movement
+- Mobile Jump button and keyboard Space.
+- Hold-to-sprint button and keyboard Shift.
+- Stamina drains during sprint/jump and regenerates after a short recovery delay.
+- Sprint is faster than normal movement and changes the camera's follow distance/FOV.
+- Third-person camera uses a collision ray to reduce clipping through nearby obstacles.
+- Jump, landing, sprint, revive and vehicle interactions have matching procedural sound cues.
 
-## Other integrated workstreams
+### 3. Nusantara environment upgrade
+- Existing kampung, town, market, rice fields, coast, forest, hills and industrial regions.
+- Kampung homes have roof ridges, eaves, veranda posts, rails, steps and awnings.
+- City buildings have upper windows, sunshades and AC units.
+- Added market/town benches, bus stop, rice irrigation channels, footpaths, scarecrow, beach umbrellas, kiosk and grass clusters.
+- Existing river, footbridges, street lighting, pier, fishing boat and coconut palms remain.
+- World remains runtime-generated procedural geometry; final authored terrain/buildings/interiors remain future art work.
 
-### Nusantara map and environment
-- Procedural island dressing includes building facade doors/windows, river and stone banks, three wooden crossings, village fences, market props, street lamps, coastal pier, fishing boat and coconut palms.
-- Existing districts: kampung, town, market, rice fields, coast, forest, hills and industrial area.
-- Atmosphere uses environment fog and warm decorative lighting.
-- The map is still a procedural blockout with added original props, not the final authored environment art or fully modeled interiors.
+### 4. Vehicles and visual/audio feedback
+- Motorbikes now have layered fairings, fuel tank, rear cowl, footrests, mirrors, mudguards, headlamp, tail lamp, indicators, exhaust, alloy rims and hubs.
+- Wheels rotate with speed, steering responds, and the bike leans into turns.
+- Character victory animation is played on a match win.
+- Jump, landing, sprint, revive and vehicle sounds are connected to gameplay events.
 
-### Combat and gameplay
-- Sarong-themed close-range action, character skills and ultimate.
-- Imported animation clips, ability ring feedback, hit reactions and floating damage values.
-- Health, armor, knockdown/revive, elimination, dynamic safe zone, loot, inventory, vehicles and bots remain connected.
-- No firearms, blades, explosives or real-world weapon equipment.
+## Existing offline match systems
+- Solo, Duo and Squad.
+- Optional bots with 12, 24, 36 or 50 local participants.
+- Three bot difficulties and bot-free Solo training.
+- Dynamic shrinking safe zone, loot, eight-slot inventory, armor and healing.
+- Two rideable motorbikes, minimap, profile, XP, coins, career stats, missions, achievements, settings and match results.
 
-### UI, progression and integration
-- Live 3D hero preview and hero ability information in the lobby.
-- Solo, Duo and Squad; optional offline bot fill; participant sizes 12/24/36/50; three bot difficulties; starter loadouts.
-- Minimap, local profile, XP, coins, career stats, offline missions, achievements, settings, results and replay.
+## Build from a phone
 
-## Blender asset generation
+GitHub Actions installs Blender/NumPy, regenerates the 12 hero models, imports them into Godot, runs rig/animation/gameplay tests, commits updated assets, exports the Android ARM64 Debug APK and publishes a release.
 
-GitHub Actions installs Blender and NumPy, generates the 12 hero GLBs and editable Blender source archive, imports the GLBs through Godot, runs smoke tests, commits the character assets, builds the Android Debug APK and publishes a GitHub Release.
+From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.04 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
 
-## Build and download from a phone
+Expected APK name: `PERANG-SARUNG-V1.04-DEBUG.apk`
 
-A push to `main` that changes game source, tests, export settings, docs or the workflow starts GitHub Actions:
+## Honest V1.04 boundary
 
-1. Generate 12 Blender hero models, rigs and animation clips.
-2. Import all GLB assets into Godot and run script validation and gameplay smoke tests.
-3. Commit generated character assets and upload the source asset bundle.
-4. Export Android ARM64 Debug APK, upload artifact and publish a release.
+V1.04 improves the playable offline experience and character/world presentation, but it is not the complete planned game. Characters are stylized Blender-generated models with real rigs and animation clips; they are not yet photoreal hand-sculpted production meshes, motion-captured animation or facial blend-shape performances. The map and its buildings are still procedural blockout/detail geometry, not a fully authored open world with enterable interiors. Vehicle models and audio remain procedural game assets.
 
-From an Android phone, open **Actions** and select the latest **PERANG SARUNG — Godot V1.03 Android Debug** run. When successful, download the APK from **Artifacts** or open its matching GitHub Release.
+Internet multiplayer with up to 50 human players, authoritative dedicated servers, matchmaking, relay/reconnect, parties/friends/clans, chat/moderation, cloud save, server-side anti-cheat, ranked seasons, live events, online purchases and connected battle pass are not implemented. Those systems require backend infrastructure and cross-device network testing.
 
-Expected APK name: `PERANG-SARUNG-V1.03-DEBUG.apk`
-
-## Honest V1.03 boundary
-
-V1.03 advances the character art pipeline and offline playable project; it is not the finished full game. The characters are Blender-generated stylized assets with actual rigging and animation clips, but still need a further hand-authored polish pass, refined mesh topology, facial blend-shapes, and device-side animation/performance QA. The island remains procedural; final authored map assets, building interiors, complete vehicle modeling and recorded audio libraries remain future work.
-
-Internet multiplayer with up to 50 human players, authoritative dedicated servers, matchmaking, NAT traversal/relay, reconnect, parties/friends/clans, chat/moderation, cloud saves, server-side anti-cheat, ranked seasons, live events, online purchases and connected battle pass are not implemented. These require backend infrastructure and network testing.
-
-The Debug APK is for development/testing, not a production-signed Play Store release. It still needs installation and performance testing on physical Android devices.
+The Debug APK is for development/testing, not production Play Store signing. It still needs installation and performance testing on physical Android devices.
