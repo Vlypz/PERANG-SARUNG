@@ -7,11 +7,11 @@ This repository uses **Godot 4.7.2 stable**. You do not need Unity, Unity Hub, a
 A push to `main` that changes game source, tests, the export preset, or this workflow starts:
 
 1. Godot import and script validation.
-2. Offline gameplay smoke tests, including the 50-actor bot roster and bot-free training mode.
+2. Offline gameplay smoke tests, including configurable match sizes, 50-actor bot fill, difficulty levels, loadouts, progression rewards, settings, and bot-free training mode.
 3. Android Debug APK export on GitHub-hosted runners.
 4. APK artifact upload and a GitHub Release.
 
-From your Android phone, open the repository's **Actions** tab to monitor the run. After success, download the APK from **Artifacts** or open the matching GitHub Release. You can also manually request a build with **Actions → PERANG SARUNG — Godot V1 Android Debug → Run workflow**.
+From your Android phone, open the repository's **Actions** tab to monitor the run. After success, download the APK from **Artifacts** or open the matching GitHub Release. You can also manually request a build with **Actions → PERANG SARUNG — Godot V1.01 Android Debug → Run workflow**.
 
 ## Cloud build toolchain
 
@@ -33,4 +33,4 @@ Godot's official export documentation confirms the JDK/SDK requirements, the cus
 
 ## V1 boundary
 
-V1 is an offline bot-match build. Bots simulate up to 50 local actors. It is not an internet multiplayer release with 50 human players; dedicated servers, matchmaking, relay, and cross-device network testing remain separate milestones.
+V1.01 is an offline bot-match build. Bots simulate up to 50 local actors. It is not an internet multiplayer release with 50 human players; dedicated servers, matchmaking, relay, and cross-device network testing remain separate milestones.
