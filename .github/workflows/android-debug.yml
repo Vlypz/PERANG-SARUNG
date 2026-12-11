@@ -145,7 +145,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PERANG-SARUNG-V1.01-Android-Debug-${{ github.run_number }}
-          path: build/android/PERANG-SARUNG-V1-DEBUG.apk
+          path: build/android/PERANG-SARUNG-V1.01-DEBUG.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -154,5 +154,5 @@ jobs:
         with:
           tag_name: perangsarung-v101-debug-${{ github.run_number }}
           name: PERANG SARUNG V1.01 Android Debug ${{ github.run_number }}
-          files: build/android/PERANG-SARUNG-V1-DEBUG.apk
+          files: build/android/PERANG-SARUNG-V1.01-DEBUG.apk
           generate_release_notes: true
