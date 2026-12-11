@@ -1,5 +1,5 @@
 extends Control
-class_name VirtualJoystick
+class_name PerangTouchJoystick
 
 signal vector_changed(value: Vector2)
 
