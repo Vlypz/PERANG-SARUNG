@@ -30,6 +30,8 @@ After the secrets exist, run the workflow again. Download the APK from the workf
 - The Android build method is invoked by GitHub Actions.
 - The repository check validates core files and the package manifest.
 
-## What is not automatic yet
+## Verification status
 
-A Unity license cannot be conjured by a workflow, and Android signing credentials are not included. The current APK is a development/debug build, not a store-ready signed release.
+The GitHub repository-structure check has passed. The Unity Editor compile and Android player build have **not** run yet because the required Unity license secrets are not configured. Therefore, no APK has been produced by this repository so far.
+
+A Unity license cannot be conjured by a workflow, and Android signing credentials are not included. Once the license secrets are configured, the workflow is designed to produce a development/debug APK, not a store-ready signed release.
