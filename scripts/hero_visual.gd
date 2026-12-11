@@ -24,6 +24,10 @@ var _skill_timer: float = 0.0
 var _ultimate_timer: float = 0.0
 var _hit_timer: float = 0.0
 var _talk_timer: float = 0.0
+var _revive_timer: float = 0.0
+var _victory_timer: float = 0.0
+var _land_timer: float = 0.0
+var _was_airborne: bool = false
 var _built: bool = false
 var _uses_blender_model: bool = false
 var _imported_model: Node3D
@@ -248,11 +252,22 @@ func _play_imported_animation(clip_name: String, looped: bool) -> bool:
 	return true
 
 
-func _update_imported_animation(planar_speed: float, life_state: int) -> void:
+func _update_imported_animation(
+	planar_speed: float,
+	life_state: int,
+	grounded: bool,
+	vertical_speed: float,
+	sprinting: bool,
+	reviving: bool
+) -> void:
 	var desired := "Idle"
 	var looped := true
 	if life_state >= 1:
 		desired = "Knockdown"
+	elif _victory_timer > 0.0:
+		desired = "Victory"
+	elif reviving:
+		desired = "Revive"
 	elif _ultimate_timer > 0.0:
 		desired = "Ultimate"
 	elif _skill_timer > 0.0:
@@ -263,9 +278,20 @@ func _update_imported_animation(planar_speed: float, life_state: int) -> void:
 		desired = "Hit"
 	elif _talk_timer > 0.0:
 		desired = "Talk"
+	elif not grounded and vertical_speed > 1.0:
+		desired = "Jump"
+	elif not grounded:
+		desired = "Fall"
+	elif _land_timer > 0.0:
+		desired = "Land"
 	elif planar_speed > 0.22:
-		desired = "Run"
-	if desired in ["SarungAction", "Skill", "Ultimate", "Hit"]:
+		if sprinting:
+			desired = "Sprint"
+		elif planar_speed < 2.65:
+			desired = "Walk"
+		else:
+			desired = "Run"
+	if desired in ["SarungAction", "Skill", "Ultimate", "Hit", "Jump", "Land", "Victory"]:
 		looped = false
 	if not _play_imported_animation(desired, looped):
 		_drive_imported_rig(planar_speed, life_state)
@@ -359,8 +385,15 @@ func play_talk_animation(duration: float = 1.0) -> void:
 	_talk_timer = maxf(0.2, duration)
 
 
+func play_victory_animation(duration: float = 2.4) -> void:
+	_victory_timer = maxf(0.5, duration)
+
+
 func is_animation_active() -> bool:
-	return _action_timer > 0.0 or _skill_timer > 0.0 or _ultimate_timer > 0.0 or _hit_timer > 0.0 or _talk_timer > 0.0
+	return (
+		_action_timer > 0.0 or _skill_timer > 0.0 or _ultimate_timer > 0.0
+		or _hit_timer > 0.0 or _talk_timer > 0.0 or _victory_timer > 0.0
+	)
 
 
 func _process(delta: float) -> void:
@@ -371,22 +404,32 @@ func _process(delta: float) -> void:
 	_ultimate_timer = maxf(0.0, _ultimate_timer - delta)
 	_hit_timer = maxf(0.0, _hit_timer - delta)
 	_talk_timer = maxf(0.0, _talk_timer - delta)
+	_revive_timer = maxf(0.0, _revive_timer - delta)
+	_victory_timer = maxf(0.0, _victory_timer - delta)
+	_land_timer = maxf(0.0, _land_timer - delta)
 
 	var actor := get_parent()
 	var planar_speed := 0.0
 	var vertical_speed := 0.0
 	var grounded := true
 	var life_state := 0
+	var sprinting := false
+	var reviving := false
 	if actor is CharacterBody3D:
 		var body := actor as CharacterBody3D
 		planar_speed = Vector2(body.velocity.x, body.velocity.z).length()
 		vertical_speed = body.velocity.y
 		grounded = body.is_on_floor()
 		life_state = int(actor.get("life_state"))
+		sprinting = bool(actor.get("is_sprinting"))
+		reviving = bool(actor.get("is_reviving"))
+		if _was_airborne and grounded:
+			_land_timer = 0.42
+		_was_airborne = not grounded
 
 	if _uses_blender_model:
-		_phase += delta * lerpf(2.3, 10.5, clampf(planar_speed / 5.5, 0.0, 1.0))
-		_update_imported_animation(planar_speed, life_state)
+		_phase += delta * lerpf(2.3, 10.5, clampf(planar_speed / 7.2, 0.0, 1.0))
+		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving)
 		_update_ability_ring()
 		return
 
