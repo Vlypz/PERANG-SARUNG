@@ -210,6 +210,8 @@ func _bot_update(delta: float) -> void:
 				var cooldowns := [2.9, 2.15, 1.55]
 				var damage_range: Vector2 = damage_ranges[clampi(bot_difficulty, 0, 2)]
 				_ai_target.apply_game_damage(randf_range(damage_range.x, damage_range.y), self)
+				if is_instance_valid(_visual):
+					_visual.play_action_animation()
 				ultimate_charge = minf(100.0, ultimate_charge + 5.0)
 				_bot_action_timer = randf_range(cooldowns[bot_difficulty] * 0.85, cooldowns[bot_difficulty] * 1.15)
 	else:
@@ -258,6 +260,8 @@ func perform_action() -> void:
 	if life_state != LifeState.ALIVE or _action_cooldown > 0.0:
 		return
 	_action_cooldown = 0.82
+	if is_instance_valid(_visual):
+		_visual.play_action_animation()
 	var selected: PlayerActor
 	var selected_distance := 3.2
 	for node in get_tree().get_nodes_in_group("players"):
@@ -282,6 +286,8 @@ func perform_skill() -> void:
 	if life_state != LifeState.ALIVE or skill_cooldown > 0.0:
 		return
 	skill_cooldown = 18.0
+	if is_instance_valid(_visual):
+		_visual.play_skill_animation()
 	var skill_type := str(character_data.get("skill_type", "guard"))
 	match skill_type:
 		"heal":
@@ -304,6 +310,8 @@ func perform_ultimate() -> void:
 		action_feedback.emit(self, "Ultimate belum terisi penuh")
 		return
 	ultimate_charge = 0.0
+	if is_instance_valid(_visual):
+		_visual.play_ultimate_animation()
 	var ultimate_type := str(character_data.get("ultimate_type", "team_guard"))
 	match ultimate_type:
 		"team_heal":
@@ -346,6 +354,9 @@ func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor
 	if life_state == LifeState.KNOCKED_DOWN:
 		knockdown_health = maxf(0.0, knockdown_health - points)
 		damage_received += points
+		if is_instance_valid(_visual):
+			_visual.play_hit_reaction()
+		_spawn_damage_feedback(points, true)
 		if is_instance_valid(attacker) and attacker != self:
 			attacker.damage_dealt += points
 		if knockdown_health <= 0.0:
@@ -364,6 +375,10 @@ func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor
 	var absorbed := points * reduction
 	var final_damage := points - absorbed
 	damage_received += final_damage
+	if final_damage > 0.0:
+		if is_instance_valid(_visual):
+			_visual.play_hit_reaction()
+		_spawn_damage_feedback(final_damage, absorbed > 0.0)
 	if is_instance_valid(attacker) and attacker != self:
 		attacker.damage_dealt += final_damage
 	if absorbed > 0.0:
@@ -509,6 +524,25 @@ func use_item() -> bool:
 		action_feedback.emit(self, str(entry.get("name", "Perlengkapan")) + " digunakan")
 		return true
 	return false
+
+
+func _spawn_damage_feedback(points: float, blocked: bool = false) -> void:
+	if points <= 0.0 or not is_inside_tree():
+		return
+	var label := Label3D.new()
+	label.name = "DamageFeedback"
+	label.text = str(roundi(points)) + (" •" if blocked else "")
+	label.font_size = 38
+	label.outline_size = 8
+	label.modulate = Color(0.42, 0.9, 1.0, 1.0) if blocked else Color(1.0, 0.42, 0.3, 1.0)
+	label.position = Vector3(randf_range(-0.22, 0.22), 2.5, -0.08)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position", label.position + Vector3(0.0, 0.9, 0.0), 0.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate", Color(label.modulate.r, label.modulate.g, label.modulate.b, 0.0), 0.72)
+	tween.chain().tween_callback(label.queue_free)
 
 
 func get_status_text() -> String:
