@@ -139,7 +139,7 @@ jobs:
           mkdir -p build/android
           godot --headless --editor --path . --quit
           godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-V1.01-DEBUG.apk
-          test -s build/android/PERANG-SARUNG-V1-DEBUG.apk
+          test -s build/android/PERANG-SARUNG-V1.01-DEBUG.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
