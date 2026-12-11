@@ -247,7 +247,7 @@ func _play_imported_animation(clip_name: String, looped: bool) -> bool:
 	var animation := _animation_player.get_animation(resolved)
 	animation.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
 	if _active_animation != resolved or not _animation_player.is_playing():
-		_animation_player.play(resolved, 0.12, 1.0)
+		_animation_player.play(resolved, 0.22, 1.0)
 		_active_animation = resolved
 	return true
 
