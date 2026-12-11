@@ -1,81 +1,317 @@
 extends Node3D
 class_name HeroVisual
 
-# Procedural original hero blockout. Distinct silhouettes, palette, cloth details,
-# and accessories are generated without external copyrighted character assets.
+# Lightweight articulated character rig built from original procedural meshes.
+# Animation is driven by the owning CharacterBody3D, so every local and bot hero
+# uses the same locomotion, hit, action, skill, and knockdown animation system.
+
+var _rig_root: Node3D
+var _torso: Node3D
+var _head: Node3D
+var _arm_l: Node3D
+var _arm_r: Node3D
+var _leg_l: Node3D
+var _leg_r: Node3D
+var _knee_l: Node3D
+var _knee_r: Node3D
+var _sash: Node3D
+var _action_ring: MeshInstance3D
+var _ring_material: StandardMaterial3D
+var _phase: float = 0.0
+var _run_blend: float = 0.0
+var _action_timer: float = 0.0
+var _skill_timer: float = 0.0
+var _ultimate_timer: float = 0.0
+var _hit_timer: float = 0.0
+var _built: bool = false
+
+
 func build(profile: Dictionary) -> void:
+	for child in get_children():
+		child.queue_free()
+
+	var style_id := int(profile.get("style", 0))
+	var skin_palette: Array[Color] = [
+		Color(0.77, 0.55, 0.39),
+		Color(0.68, 0.45, 0.31),
+		Color(0.84, 0.65, 0.49),
+		Color(0.58, 0.38, 0.27),
+		Color(0.74, 0.49, 0.34)
+	]
+	var skin: Color = skin_palette[posmod(style_id + int(hash(str(profile.get("id", ""))) % 5), skin_palette.size())]
 	var primary: Color = profile.get("primary", Color(0.2, 0.4, 0.7))
 	var sarong: Color = profile.get("sarong", Color(0.8, 0.15, 0.15))
 	var accent: Color = profile.get("accent", Color(0.95, 0.75, 0.25))
 	var hair: Color = profile.get("hair", Color(0.08, 0.05, 0.035))
-	var style_id: int = int(profile.get("style", 0))
 
-	_add_capsule("Jacket", 0.31, 0.86, Vector3(0, 1.43, 0), primary)
-	_add_box("Shoulder trim", Vector3(0.76, 0.15, 0.3), Vector3(0, 1.78, 0), accent)
-	_add_sphere("Head", 0.24, Vector3(0, 2.1, 0), Color(0.72, 0.49, 0.34))
-	_add_sphere("Hair", 0.252, Vector3(0, 2.24, 0.025), hair)
-	_add_box("Hair fringe", Vector3(0.34, 0.09, 0.17), Vector3(0, 2.16, -0.12), hair)
-	_add_sphere("Eye L", 0.025, Vector3(-0.078, 2.11, -0.212), Color(0.055, 0.04, 0.03))
-	_add_sphere("Eye R", 0.025, Vector3(0.078, 2.11, -0.212), Color(0.055, 0.04, 0.03))
-	_add_box("Face band", Vector3(0.27, 0.045, 0.035), Vector3(0, 2.0, -0.235), accent)
+	_rig_root = Node3D.new()
+	_rig_root.name = "RigRoot"
+	add_child(_rig_root)
 
-	_add_capsule("Arm L", 0.115, 0.68, Vector3(-0.405, 1.35, 0), Color(0.72, 0.49, 0.34), Vector3(0, 0, -0.16))
-	_add_capsule("Arm R", 0.115, 0.68, Vector3(0.405, 1.35, 0), Color(0.72, 0.49, 0.34), Vector3(0, 0, 0.16))
-	_add_capsule("Leg L", 0.13, 0.8, Vector3(-0.155, 0.48, 0), Color(0.12, 0.15, 0.2))
-	_add_capsule("Leg R", 0.13, 0.8, Vector3(0.155, 0.48, 0), Color(0.12, 0.15, 0.2))
-	_add_box("Shoe L", Vector3(0.26, 0.14, 0.4), Vector3(-0.155, 0.09, -0.055), Color(0.075, 0.07, 0.065))
-	_add_box("Shoe R", Vector3(0.26, 0.14, 0.4), Vector3(0.155, 0.09, -0.055), Color(0.075, 0.07, 0.065))
+	var pelvis := Node3D.new()
+	pelvis.name = "Pelvis"
+	pelvis.position = Vector3(0.0, 0.99, 0.0)
+	_rig_root.add_child(pelvis)
 
-	var cloth := CylinderMesh.new()
-	cloth.top_radius = 0.27
-	cloth.bottom_radius = 0.38
-	cloth.height = 0.5
-	cloth.radial_segments = 16
-	_add_mesh("Sarong wrap", cloth, Vector3(0, 0.99, 0), sarong)
+	_torso = Node3D.new()
+	_torso.name = "TorsoPivot"
+	_torso.position = Vector3(0.0, 0.38, 0.0)
+	pelvis.add_child(_torso)
+	_add_capsule(_torso, "Jacket", 0.31, 0.84, Vector3.ZERO, primary)
+	_add_box(_torso, "ChestPanel", Vector3(0.43, 0.42, 0.075), Vector3(0.0, -0.02, -0.27), primary.lightened(0.12))
+	_add_box(_torso, "Collar", Vector3(0.28, 0.09, 0.12), Vector3(0.0, 0.37, -0.23), accent)
+	_add_box(_torso, "ChestEmblem", Vector3(0.15, 0.17, 0.035), Vector3(0.16, 0.08, -0.31), accent)
 
-	var sash := CylinderMesh.new()
-	sash.top_radius = 0.29
-	sash.bottom_radius = 0.29
-	sash.height = 0.08
-	sash.radial_segments = 16
-	_add_mesh("Waist sash", sash, Vector3(0, 1.2, 0), accent)
-
-	for stripe in range(3):
-		var stripe_mesh := BoxMesh.new()
-		stripe_mesh.size = Vector3(0.57, 0.035, 0.035)
-		_add_mesh("Sarong pattern %d" % stripe, stripe_mesh, Vector3(0, 0.89 + stripe * 0.09, -0.335), accent.darkened(0.15))
-
-	_add_box("Wrist band L", Vector3(0.17, 0.1, 0.17), Vector3(-0.49, 1.04, 0), accent)
-	_add_box("Wrist band R", Vector3(0.17, 0.1, 0.17), Vector3(0.49, 1.04, 0), accent)
+	_head = Node3D.new()
+	_head.name = "HeadPivot"
+	_head.position = Vector3(0.0, 0.69, 0.0)
+	_torso.add_child(_head)
+	_add_sphere(_head, "Head", 0.235, Vector3.ZERO, skin)
+	_add_sphere(_head, "HairCap", 0.247, Vector3(0.0, 0.105, 0.025), hair, Vector3(1.05, 0.48, 1.04))
+	_add_box(_head, "HairFringe", Vector3(0.30, 0.075, 0.12), Vector3(0.0, 0.045, -0.19), hair)
+	_add_sphere(_head, "EyeL", 0.024, Vector3(-0.078, -0.025, -0.213), Color(0.035, 0.028, 0.022))
+	_add_sphere(_head, "EyeR", 0.024, Vector3(0.078, -0.025, -0.213), Color(0.035, 0.028, 0.022))
+	_add_box(_head, "BrowL", Vector3(0.085, 0.022, 0.025), Vector3(-0.078, 0.028, -0.225), hair)
+	_add_box(_head, "BrowR", Vector3(0.085, 0.022, 0.025), Vector3(0.078, 0.028, -0.225), hair)
+	_add_sphere(_head, "Nose", 0.026, Vector3(0.0, -0.075, -0.225), skin)
+	_add_box(_head, "Mouth", Vector3(0.075, 0.014, 0.018), Vector3(0.0, -0.13, -0.22), Color(0.27, 0.09, 0.08))
 
 	match posmod(style_id, 4):
 		0:
-			_add_box("Chest patch", Vector3(0.18, 0.18, 0.035), Vector3(0.13, 1.52, -0.29), accent)
+			_add_box(_head, "Headband", Vector3(0.43, 0.065, 0.29), Vector3(0.0, 0.08, 0.0), accent)
 		1:
-			_add_capsule("Backpack strap", 0.055, 0.7, Vector3(0.19, 1.38, 0.18), accent, Vector3(0, 0, -0.2))
+			_add_sphere(_head, "HairSideL", 0.105, Vector3(-0.19, 0.015, 0.035), hair, Vector3(0.8, 1.2, 0.9))
+			_add_sphere(_head, "HairSideR", 0.105, Vector3(0.19, 0.015, 0.035), hair, Vector3(0.8, 1.2, 0.9))
 		2:
-			_add_box("Headband", Vector3(0.42, 0.08, 0.28), Vector3(0, 2.18, 0), accent)
+			_add_sphere(_head, "TopKnot", 0.105, Vector3(0.0, 0.24, 0.035), hair)
 		3:
-			_add_box("Shoulder scarf", Vector3(0.22, 0.5, 0.09), Vector3(-0.22, 1.47, -0.19), sarong.lightened(0.15))
+			_add_box(_head, "SportBand", Vector3(0.47, 0.08, 0.28), Vector3(0.0, 0.105, 0.0), accent.darkened(0.12))
+
+	_arm_l = _build_arm(_torso, "ArmL", -0.405, skin, primary, accent)
+	_arm_r = _build_arm(_torso, "ArmR", 0.405, skin, primary, accent)
+	_arm_l.rotation.z = -0.07
+	_arm_r.rotation.z = 0.07
+
+	_leg_l = _build_leg(pelvis, "LegL", -0.16)
+	_leg_r = _build_leg(pelvis, "LegR", 0.16)
+	_knee_l = _leg_l.get_node("Knee") as Node3D
+	_knee_r = _leg_r.get_node("Knee") as Node3D
+
+	var sarong_mesh := CylinderMesh.new()
+	sarong_mesh.top_radius = 0.275
+	sarong_mesh.bottom_radius = 0.365
+	sarong_mesh.height = 0.58
+	sarong_mesh.radial_segments = 20
+	_add_mesh(pelvis, "SarongWrap", sarong_mesh, Vector3(0.0, -0.015, 0.0), sarong)
+
+	_sash = Node3D.new()
+	_sash.name = "WovenWaistSash"
+	_sash.position = Vector3(0.0, 0.28, 0.0)
+	pelvis.add_child(_sash)
+	var sash_mesh := CylinderMesh.new()
+	sash_mesh.top_radius = 0.295
+	sash_mesh.bottom_radius = 0.295
+	sash_mesh.height = 0.085
+	sash_mesh.radial_segments = 20
+	_add_mesh(_sash, "SashBand", sash_mesh, Vector3.ZERO, accent)
+	for stripe_index in range(4):
+		_add_box(pelvis, "SarongStripe%d" % stripe_index, Vector3(0.53, 0.035, 0.025), Vector3(0.0, -0.20 + stripe_index * 0.095, -0.345), accent.darkened(0.12))
+
+	_add_box(pelvis, "SarongKnot", Vector3(0.15, 0.22, 0.09), Vector3(0.25, 0.25, -0.25), accent)
+	_add_box(_torso, "WristBandL", Vector3(0.17, 0.11, 0.16), Vector3(-0.43, -0.52, 0.0), accent)
+	_add_box(_torso, "WristBandR", Vector3(0.17, 0.11, 0.16), Vector3(0.43, -0.52, 0.0), accent)
+
+	match posmod(style_id, 6):
+		1:
+			_add_box(_torso, "Backpack", Vector3(0.38, 0.48, 0.22), Vector3(0.0, -0.04, 0.28), accent.darkened(0.18))
+		2:
+			_add_box(_torso, "ShoulderSash", Vector3(0.19, 0.59, 0.11), Vector3(-0.25, 0.02, -0.21), sarong.lightened(0.15))
+		3:
+			_add_box(_torso, "ShoulderGuard", Vector3(0.30, 0.16, 0.29), Vector3(0.36, 0.34, 0.0), accent)
+		4:
+			_add_sphere(_torso, "Pendant", 0.075, Vector3(0.0, -0.18, -0.32), accent)
+		5:
+			_add_box(_torso, "SleeveMark", Vector3(0.20, 0.18, 0.035), Vector3(-0.31, 0.18, -0.19), accent)
+
+	_action_ring = MeshInstance3D.new()
+	_action_ring.name = "AbilityRing"
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.58
+	ring_mesh.outer_radius = 0.66
+	ring_mesh.rings = 24
+	ring_mesh.ring_segments = 8
+	_action_ring.mesh = ring_mesh
+	_action_ring.position = Vector3(0.0, 0.11, 0.0)
+	_action_ring.visible = false
+	_ring_material = StandardMaterial3D.new()
+	_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_material.albedo_color = Color(0.35, 0.88, 1.0, 0.88)
+	_ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_material.emission_enabled = true
+	_ring_material.emission = Color(0.12, 0.62, 1.0)
+	_ring_material.emission_energy_multiplier = 1.6
+	_action_ring.material_override = _ring_material
+	_rig_root.add_child(_action_ring)
+
+	_built = true
+
+
+func _build_arm(parent: Node3D, label: String, x: float, skin: Color, sleeve: Color, accent: Color) -> Node3D:
+	var shoulder := Node3D.new()
+	shoulder.name = label
+	shoulder.position = Vector3(x, 0.25, 0.0)
+	parent.add_child(shoulder)
+	_add_sphere(shoulder, "ShoulderJoint", 0.145, Vector3.ZERO, sleeve)
+	_add_capsule(shoulder, "UpperArm", 0.115, 0.57, Vector3(0.0, -0.25, 0.0), sleeve)
+	var elbow := Node3D.new()
+	elbow.name = "Elbow"
+	elbow.position = Vector3(0.0, -0.48, 0.0)
+	shoulder.add_child(elbow)
+	_add_sphere(elbow, "ElbowJoint", 0.095, Vector3.ZERO, skin)
+	_add_capsule(elbow, "Forearm", 0.092, 0.48, Vector3(0.0, -0.20, 0.0), skin)
+	_add_sphere(elbow, "Hand", 0.105, Vector3(0.0, -0.43, -0.015), skin)
+	_add_box(elbow, "Cuff", Vector3(0.19, 0.10, 0.18), Vector3(0.0, -0.05, 0.0), accent)
+	return shoulder
+
+
+func _build_leg(parent: Node3D, label: String, x: float) -> Node3D:
+	var hip := Node3D.new()
+	hip.name = label
+	hip.position = Vector3(x, -0.07, 0.0)
+	parent.add_child(hip)
+	_add_sphere(hip, "HipJoint", 0.145, Vector3.ZERO, Color(0.12, 0.15, 0.19))
+	_add_capsule(hip, "Thigh", 0.135, 0.56, Vector3(0.0, -0.25, 0.0), Color(0.16, 0.19, 0.23))
+	var knee := Node3D.new()
+	knee.name = "Knee"
+	knee.position = Vector3(0.0, -0.47, 0.0)
+	hip.add_child(knee)
+	_add_sphere(knee, "KneeJoint", 0.105, Vector3.ZERO, Color(0.16, 0.19, 0.23))
+	_add_capsule(knee, "Shin", 0.105, 0.47, Vector3(0.0, -0.19, 0.0), Color(0.12, 0.15, 0.2))
+	_add_box(knee, "Shoe", Vector3(0.25, 0.14, 0.39), Vector3(0.0, -0.42, -0.07), Color(0.055, 0.06, 0.07))
+	return hip
+
+
+func play_action_animation() -> void:
+	_action_timer = 0.48
+
+
+func play_skill_animation() -> void:
+	_skill_timer = 0.85
+
+
+func play_ultimate_animation() -> void:
+	_ultimate_timer = 1.35
+	_skill_timer = maxf(_skill_timer, 0.5)
+
+
+func play_hit_reaction() -> void:
+	_hit_timer = 0.22
+
+
+func is_animation_active() -> bool:
+	return _action_timer > 0.0 or _skill_timer > 0.0 or _ultimate_timer > 0.0 or _hit_timer > 0.0
+
+
+func _process(delta: float) -> void:
+	if not _built or not is_instance_valid(_rig_root):
+		return
+	_action_timer = maxf(0.0, _action_timer - delta)
+	_skill_timer = maxf(0.0, _skill_timer - delta)
+	_ultimate_timer = maxf(0.0, _ultimate_timer - delta)
+	_hit_timer = maxf(0.0, _hit_timer - delta)
+
+	var actor := get_parent()
+	var planar_speed := 0.0
+	var vertical_speed := 0.0
+	var grounded := true
+	var life_state := 0
+	if actor is CharacterBody3D:
+		var body := actor as CharacterBody3D
+		planar_speed = Vector2(body.velocity.x, body.velocity.z).length()
+		vertical_speed = body.velocity.y
+		grounded = body.is_on_floor()
+		life_state = int(actor.get("life_state"))
+
+	_run_blend = move_toward(_run_blend, clampf(planar_speed / 5.5, 0.0, 1.0), delta * 8.0)
+	_phase += delta * lerpf(2.3, 10.5, _run_blend)
+	var stride := sin(_phase) * _run_blend
+	var opposite_stride := sin(_phase + PI) * _run_blend
+	var breathing := sin(_phase * 0.32) * 0.012
+	var airborne := not grounded and vertical_speed > 0.6
+
+	if life_state == 1:
+		_rig_root.rotation.z = lerpf(_rig_root.rotation.z, 0.95, delta * 5.0)
+	elif life_state == 2:
+		_rig_root.rotation.z = lerpf(_rig_root.rotation.z, 1.25, delta * 7.0)
+	else:
+		_rig_root.rotation.z = lerpf(_rig_root.rotation.z, 0.0, delta * 7.0)
+
+	_torso.position.y = 0.38 + breathing
+	_torso.rotation.x = stride * 0.045 + (0.16 if airborne else 0.0)
+	_torso.rotation.z = lerpf(_torso.rotation.z, 0.0, delta * 7.0)
+	_head.rotation.y = sin(_phase * 0.23) * 0.035
+	_head.rotation.x = -0.035 if airborne else 0.0
+
+	var arm_swing := 0.72
+	_arm_l.rotation.x = stride * arm_swing
+	_arm_r.rotation.x = opposite_stride * arm_swing
+	_leg_l.rotation.x = opposite_stride * 0.82
+	_leg_r.rotation.x = stride * 0.82
+	_knee_l.rotation.x = maxf(0.0, stride) * 0.72
+	_knee_r.rotation.x = maxf(0.0, opposite_stride) * 0.72
+	_sash.rotation.z = sin(_phase * 1.6) * 0.045 * _run_blend
+	_sash.rotation.x = sin(_phase * 1.3) * 0.035
+
+	if airborne:
+		_arm_l.rotation.x -= 0.32
+		_arm_r.rotation.x -= 0.32
+
+	if _action_timer > 0.0:
+		var attack_blend := sin((1.0 - _action_timer / 0.48) * PI)
+		_arm_r.rotation.x += attack_blend * 1.85
+		_arm_r.rotation.z -= attack_blend * 0.25
+		_torso.rotation.y = attack_blend * -0.2
+	elif _hit_timer > 0.0:
+		_torso.rotation.z = sin(_hit_timer / 0.22 * PI) * 0.18
+
+	if _skill_timer > 0.0:
+		var skill_blend := sin((1.0 - _skill_timer / 0.85) * PI)
+		_arm_l.rotation.z = -skill_blend * 0.95
+		_arm_r.rotation.z = skill_blend * 0.95
+		_arm_l.rotation.x -= skill_blend * 0.35
+		_arm_r.rotation.x -= skill_blend * 0.35
+
+	if _ultimate_timer > 0.0:
+		var ultimate_blend := sin((1.0 - _ultimate_timer / 1.35) * PI)
+		_arm_l.rotation.z = -ultimate_blend * 1.35
+		_arm_r.rotation.z = ultimate_blend * 1.35
+		_torso.scale = Vector3.ONE * (1.0 + ultimate_blend * 0.035)
+	else:
+		_torso.scale = Vector3.ONE
+
+	var ability_time := maxf(_skill_timer / 0.85, _ultimate_timer / 1.35)
+	_action_ring.visible = ability_time > 0.01
+	_action_ring.scale = Vector3.ONE * (1.0 + (1.0 - ability_time) * 0.9)
+	_ring_material.albedo_color.a = clampf(ability_time, 0.0, 0.88)
 
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.78
+	material.roughness = 0.76
 	return material
 
 
-func _add_mesh(label: String, mesh_resource: Mesh, at: Vector3, color: Color) -> void:
+func _add_mesh(parent: Node3D, label: String, mesh_resource: Mesh, at: Vector3, color: Color) -> void:
 	var instance := MeshInstance3D.new()
 	instance.name = label
 	instance.mesh = mesh_resource
 	instance.position = at
 	instance.material_override = _material(color)
-	add_child(instance)
+	parent.add_child(instance)
 
 
-func _add_capsule(label: String, radius: float, height: float, at: Vector3, color: Color, tilt: Vector3 = Vector3.ZERO) -> void:
+func _add_capsule(parent: Node3D, label: String, radius: float, height: float, at: Vector3, color: Color) -> void:
 	var mesh_resource := CapsuleMesh.new()
 	mesh_resource.radius = radius
 	mesh_resource.height = height
@@ -83,12 +319,11 @@ func _add_capsule(label: String, radius: float, height: float, at: Vector3, colo
 	instance.name = label
 	instance.mesh = mesh_resource
 	instance.position = at
-	instance.rotation = tilt
 	instance.material_override = _material(color)
-	add_child(instance)
+	parent.add_child(instance)
 
 
-func _add_sphere(label: String, radius: float, at: Vector3, color: Color) -> void:
+func _add_sphere(parent: Node3D, label: String, radius: float, at: Vector3, color: Color, shape_scale: Vector3 = Vector3.ONE) -> void:
 	var mesh_resource := SphereMesh.new()
 	mesh_resource.radius = radius
 	mesh_resource.height = radius * 2.0
@@ -96,11 +331,12 @@ func _add_sphere(label: String, radius: float, at: Vector3, color: Color) -> voi
 	instance.name = label
 	instance.mesh = mesh_resource
 	instance.position = at
+	instance.scale = shape_scale
 	instance.material_override = _material(color)
-	add_child(instance)
+	parent.add_child(instance)
 
 
-func _add_box(label: String, dimensions: Vector3, at: Vector3, color: Color) -> void:
+func _add_box(parent: Node3D, label: String, dimensions: Vector3, at: Vector3, color: Color) -> void:
 	var mesh_resource := BoxMesh.new()
 	mesh_resource.size = dimensions
-	_add_mesh(label, mesh_resource, at, color)
+	_add_mesh(parent, label, mesh_resource, at, color)
