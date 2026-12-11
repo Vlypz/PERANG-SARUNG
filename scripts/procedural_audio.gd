@@ -21,6 +21,11 @@ func _ready() -> void:
 	_effects["skill"] = _build_tone(420.0, 0.34, 0.14, 1.8)
 	_effects["win"] = _build_tone(520.0, 0.72, 0.16, 2.0)
 	_effects["start"] = _build_tone(320.0, 0.36, 0.11, 1.4)
+	_effects["jump"] = _build_tone(260.0, 0.24, 0.13, 2.2)
+	_effects["land"] = _build_tone(92.0, 0.18, 0.18, 0.62)
+	_effects["sprint"] = _build_tone(175.0, 0.32, 0.08, 1.55)
+	_effects["revive"] = _build_tone(380.0, 0.62, 0.12, 2.4)
+	_effects["vehicle"] = _build_tone(105.0, 0.52, 0.14, 2.8)
 	ambience_player.stream = _build_ambience()
 	ambience_player.play()
 
