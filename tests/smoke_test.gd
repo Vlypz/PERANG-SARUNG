@@ -27,18 +27,27 @@ func _initialize() -> void:
 		if not _check(str(hero_profile.get("skill", "")).length() > 0, "assertion at smoke_test.gd:27"): return
 		if not _check(str(hero_profile.get("ultimate", "")).length() > 0, "assertion at smoke_test.gd:28"): return
 
-	var hero_visual = HeroVisualScript.new()
-	root.add_child(hero_visual)
-	hero_visual.build(Catalog.get_character(0))
-	await process_frame
-	if not _check(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmL") != null, "assertion at smoke_test.gd:34"): return
-	if not _check(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmR") != null, "assertion at smoke_test.gd:35"): return
-	if not _check(hero_visual.get_node_or_null("RigRoot/Pelvis/LegL/Knee") != null, "assertion at smoke_test.gd:36"): return
-	hero_visual.play_action_animation()
-	if not _check(hero_visual.is_animation_active(), "assertion at smoke_test.gd:38"): return
-	hero_visual.play_skill_animation()
-	if not _check(hero_visual.is_animation_active(), "assertion at smoke_test.gd:40"): return
-	hero_visual.queue_free()
+	for hero_profile in Catalog.all_characters():
+		var hero_visual = HeroVisualScript.new()
+		root.add_child(hero_visual)
+		hero_visual.build(hero_profile)
+		await process_frame
+		if not _check(hero_visual.has_blender_model(), "missing imported Blender model: " + str(hero_profile.get("id"))): return
+		if not _check(hero_visual.get_skeleton_bone_count() >= 18, "incomplete armature: " + str(hero_profile.get("id"))): return
+		var clips := hero_visual.get_model_animation_names()
+		for expected_clip in ["Idle", "Run", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown"]:
+			var clip_found := false
+			for clip_name in clips:
+				if str(clip_name).to_lower().ends_with(str(expected_clip).to_lower()):
+					clip_found = true
+					break
+			if not _check(clip_found, "missing " + str(expected_clip) + " animation for " + str(hero_profile.get("id"))): return
+		hero_visual.play_action_animation()
+		if not _check(hero_visual.is_animation_active(), "action animation hook not activated"): return
+		hero_visual.play_skill_animation()
+		if not _check(hero_visual.is_animation_active(), "skill animation hook not activated"): return
+		hero_visual.queue_free()
+		await process_frame
 
 	var solo = Actor.new()
 	solo.setup(Catalog.get_character(0), 0, Rules.Mode.SOLO, false, false)
@@ -110,5 +119,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.02 smoke tests passed: 12 hero abilities, articulated hero rig, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
+	print("PERANG SARUNG V1.02 smoke tests passed: 12 hero abilities, 12 Blender-rigged hero models, seven imported animation clips per hero, action/skill animation hooks, damage states, map detail layer, hero lobby profile, match rules, progression, settings, minimap, loadouts, bot matches and training.")
 	quit()
