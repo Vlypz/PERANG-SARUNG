@@ -508,6 +508,8 @@ func _build_hud() -> void:
 	hud.revive_pressed.connect(_on_revive)
 	hud.item_pressed.connect(_on_use_item)
 	hud.vehicle_pressed.connect(_on_vehicle)
+	hud.jump_pressed.connect(_on_jump)
+	hud.sprint_changed.connect(_on_sprint_changed)
 
 
 func _start_match(mode: int, use_bots: bool, character_index: int, requested_count: int = 50, difficulty: int = 1, loadout: String = "medical-kit") -> void:
@@ -684,10 +686,18 @@ func _update_camera(delta: float) -> void:
 			if actor.team_id == local_player.team_id and actor.life_state != PlayerActor.LifeState.ELIMINATED:
 				camera_target_actor = actor
 				break
-	var offset := Vector3(0, 5.2 + camera_pitch * 4.0, 9.0).rotated(Vector3.UP, camera_yaw)
+	var sprinting := local_player.is_sprinting
+	var offset := Vector3(0, 5.0 + camera_pitch * 4.1, 9.35 if sprinting else 8.9).rotated(Vector3.UP, camera_yaw)
+	var focus_position := camera_target_actor.global_position + Vector3(0.0, 1.28, 0.0)
 	var target_position := camera_target_actor.global_position + offset
-	camera.global_position = camera.global_position.lerp(target_position, minf(1.0, delta * 6.0))
-	camera.look_at(camera_target_actor.global_position + Vector3(0, 1.2, 0), Vector3.UP)
+	var ray := PhysicsRayQueryParameters3D.create(focus_position, target_position)
+	ray.exclude = [camera_target_actor.get_rid()]
+	var camera_hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not camera_hit.is_empty():
+		target_position = camera_hit["position"] + camera_hit["normal"] * 0.28
+	camera.global_position = camera.global_position.lerp(target_position, minf(1.0, delta * (7.2 if sprinting else 5.8)))
+	camera.fov = lerpf(camera.fov, 77.0 if sprinting else 71.0, delta * 4.5)
+	camera.look_at(focus_position, Vector3.UP)
 
 
 func _on_action() -> void:
@@ -722,6 +732,18 @@ func _on_revive() -> void:
 func _on_use_item() -> void:
 	if is_instance_valid(local_player) and not local_player.use_item():
 		hud.show_message("Tidak ada item yang bisa digunakan")
+
+
+func _on_jump() -> void:
+	if not is_instance_valid(local_player):
+		return
+	if not local_player.perform_jump():
+		hud.show_message("Lompatan perlu tanah dan stamina cukup")
+
+
+func _on_sprint_changed(active: bool) -> void:
+	if is_instance_valid(local_player):
+		local_player.set_sprint_active(active)
 
 
 func _on_vehicle() -> void:
@@ -815,6 +837,7 @@ func _update_status() -> void:
 			local_player.get_status_text(), kills, timer_text
 		]
 	)
+	hud.set_stamina(local_player.stamina)
 	if is_instance_valid(safe_zone):
 		hud.update_minimap(local_player.global_position, local_player.team_id, all_actors, safe_zone.current_radius)
 
