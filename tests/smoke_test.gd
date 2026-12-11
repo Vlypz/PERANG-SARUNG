@@ -23,8 +23,8 @@ func _initialize() -> void:
 	root.add_child(hero_visual)
 	hero_visual.build(Catalog.get_character(0))
 	await process_frame
-	assert(hero_visual.get_node_or_null("RigRoot/TorsoPivot/ArmL") != null)
-	assert(hero_visual.get_node_or_null("RigRoot/TorsoPivot/ArmR") != null)
+	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmL") != null)
+	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/TorsoPivot/ArmR") != null)
 	assert(hero_visual.get_node_or_null("RigRoot/Pelvis/LegL/Knee") != null)
 	hero_visual.play_action_animation()
 	assert(hero_visual.is_animation_active())
