@@ -5,6 +5,7 @@ const ZONE_SCRIPT = preload("res://scripts/dynamic_safe_zone.gd")
 const HUD_SCRIPT = preload("res://scripts/mobile_hud.gd")
 const LOOT_SCRIPT = preload("res://scripts/loot_pickup.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle_actor.gd")
+const AUDIO_SCRIPT = preload("res://scripts/procedural_audio.gd")
 
 var local_player: PlayerActor
 var all_actors: Array[PlayerActor] = []
@@ -19,6 +20,7 @@ var selected_loadout_id: String = "medical-kit"
 var settings_data: Dictionary = {}
 var camera_sensitivity: float = 0.004
 var sunlight: DirectionalLight3D
+var game_audio: ProceduralAudio
 var camera: Camera3D
 var camera_yaw: float = 0.0
 var camera_pitch: float = 0.28
@@ -39,6 +41,8 @@ func _ready() -> void:
 	profile_data = LocalProfile.load_data()
 	settings_data = LocalSettings.load_data()
 	_build_environment()
+	game_audio = AUDIO_SCRIPT.new()
+	add_child(game_audio)
 	_apply_local_settings(settings_data)
 	_build_nusantara_map()
 	_spawn_vehicles()
@@ -338,6 +342,8 @@ func _start_match(mode: int, use_bots: bool, character_index: int, requested_cou
 	selected_loadout_id = loadout
 	match_started = true
 	match_finished = false
+	if is_instance_valid(game_audio):
+		game_audio.play_effect("start")
 	match_time = 0.0
 	kills = 0
 	selected_character = CharacterCatalog.get_character(character_index)
@@ -407,6 +413,7 @@ func _spawn_match_roster() -> void:
 		actor.set_ai_context(all_actors)
 		actor.eliminated.connect(_on_actor_eliminated)
 		actor.stats_changed.connect(_on_actor_stats_changed)
+		actor.action_feedback.connect(_on_actor_action_feedback)
 
 	alive_count = all_actors.size()
 
@@ -556,6 +563,18 @@ func _on_actor_eliminated(actor: PlayerActor, killer: PlayerActor) -> void:
 	_update_match_state()
 
 
+func _on_actor_action_feedback(_actor: PlayerActor, message: String) -> void:
+	hud.show_message(message)
+	if not is_instance_valid(game_audio):
+		return
+	if message.begins_with("Mengambil"):
+		game_audio.play_effect("pickup")
+	elif message.to_lower().contains("skill") or message.to_lower().contains("ultimate") or message.to_lower().contains("perlindungan") or message.to_lower().contains("pemulihan"):
+		game_audio.play_effect("skill")
+	else:
+		game_audio.play_effect("action")
+
+
 func _on_actor_stats_changed(_actor: PlayerActor) -> void:
 	_update_status()
 
@@ -588,6 +607,8 @@ func _finish_match(won: bool, placement: int) -> void:
 	match_started = false
 	var dealt := int(local_player.damage_dealt) if is_instance_valid(local_player) else 0
 	profile_data = LocalProfile.record_match(profile_data, won, kills, placement, dealt)
+	if is_instance_valid(game_audio):
+		game_audio.play_effect("win" if won else "action")
 	hud.update_profile(profile_data)
 	var title := "JUARA PULAU!" if won else "PERTANDINGAN SELESAI"
 	var result := "%s\nMode: %s\nPosisi: #%d\nEliminasi: %d\nDampak aksi: %d\nWaktu: %02d:%02d\nMisi dan prestasi diperbarui" % [
