@@ -1,0 +1,31 @@
+; PERANG SARUNG — Godot project
+; Engine: Godot 4.7.2 stable
+; Renderer: Compatibility for broad Android device support
+
+config_version=5
+
+[application]
+config/name="PERANG SARUNG"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/description="3D battle royale prototype with Indonesian identity and non-weapon sarong-themed gameplay."
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/handheld/orientation=1
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.34, 0.57, 0.72, 1)
+
+[physics]
+3d/default_gravity=24.0
+
+[gui]
+theme/default_font_multichannel_signed_distance_field=true

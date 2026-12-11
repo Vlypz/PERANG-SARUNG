@@ -1,106 +1,148 @@
-name: PERANG SARUNG — Android Debug Build
+name: PERANG SARUNG — Godot Android Debug
 
 on:
-  workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - "Assets/**"
-      - "Packages/**"
-      - "ProjectSettings/**"
+      - "project.godot"
+      - "scenes/**"
+      - "scripts/**"
+      - "export_presets.cfg"
       - ".github/workflows/android-debug.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_TAG: 4.7.2-stable
+
 jobs:
-  repository-check:
-    name: Validate repository setup
+  validate:
+    name: Validate Godot project
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate Unity project files
+      - name: Download official Godot editor
         shell: bash
         run: |
           set -euo pipefail
-          test -f ProjectSettings/ProjectVersion.txt
-          test -f Packages/manifest.json
-          test -f Assets/_Project/Scripts/Runtime/PlayerVitals.cs
-          test -f Assets/_Project/Scripts/Editor/ProjectBootstrapper.cs
-          grep -q "6000.3.30f1" ProjectSettings/ProjectVersion.txt
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          json.loads(Path("Packages/manifest.json").read_text())
-          print("Unity manifest JSON is valid.")
-          PY
-          echo "Repository structure checks passed."
+          curl -fL --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" \
+            -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Import, parse, and smoke-run
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --version
+          godot --headless --editor --path . --quit
+          godot --headless --path . --quit-after 8
 
   android-debug:
-    name: Build Android APK
-    needs: repository-check
+    name: Export Android Debug APK
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
-          lfs: true
+          distribution: temurin
+          java-version: "17"
 
-      - name: Check Unity Personal license secrets
-        id: license
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android export requirements
         shell: bash
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Unity build skipped. Add UNITY_LICENSE, UNITY_EMAIL, and UNITY_PASSWORD as Actions secrets to enable APK builds."
-          fi
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager \
+            "platform-tools" \
+            "build-tools;35.0.1" \
+            "platforms;android-35" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;28.1.13356709"
 
-      - name: Cache Unity Library
-        if: steps.license.outputs.configured == 'true'
+      - name: Cache official Android debug template
+        id: android-template-cache
         uses: actions/cache@v4
         with:
-          path: Library
-          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: |
-            Library-Android-
-            Library-
+          path: build_templates/android_debug.perfetto.apk
+          key: godot-4.7.2-android-debug-perfetto-template
 
-      - name: Build Android Debug APK
-        if: steps.license.outputs.configured == 'true'
-        id: unity-build
-        uses: game-ci/unity-builder@v4
+      - name: Download and verify official Godot Android template
+        if: steps.android-template-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build_templates
+          curl -fL --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_VERSION}-stable_android_debug.perfetto.apk" \
+            -o build_templates/android_debug.perfetto.apk
+          echo "7e480a90a763bbef7af2d9cc2873b094cc278d1ed26c13c0d2e72a36e4c815d0  build_templates/android_debug.perfetto.apk" | sha256sum --check
+
+      - name: Download Godot editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" \
+            -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          chmod +x "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Prepare Android debug signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/android"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Export APK
+        shell: bash
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          unityVersion: 6000.3.30f1
-          targetPlatform: Android
-          buildMethod: PerangSarung.Editor.ProjectBootstrapper.BuildAndroid
-          allowDirtyBuild: true
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          set -euo pipefail
+          mkdir -p build/android
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-DEBUG.apk
+          test -s build/android/PERANG-SARUNG-DEBUG.apk
 
       - name: Upload APK artifact
-        if: steps.license.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: PERANG-SARUNG-Android-Debug-${{ github.run_number }}
-          path: build/Android/PERANG-SARUNG-DEBUG.apk
+          name: PERANG-SARUNG-Godot-Android-Debug-${{ github.run_number }}
+          path: build/android/PERANG-SARUNG-DEBUG.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish GitHub Release
-        if: steps.license.outputs.configured == 'true' && github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-debug-${{ github.run_number }}
-          name: PERANG SARUNG Android Debug ${{ github.run_number }}
-          files: build/Android/PERANG-SARUNG-DEBUG.apk
+          tag_name: godot-android-debug-${{ github.run_number }}
+          name: PERANG SARUNG Godot Android Debug ${{ github.run_number }}
+          files: build/android/PERANG-SARUNG-DEBUG.apk
           generate_release_notes: true

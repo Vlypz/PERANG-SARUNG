@@ -1,56 +1,59 @@
 # PERANG SARUNG
 
-A mobile-first, cross-platform 3D battle royale project with an Indonesian identity and sarong-themed, non-graphic arcade gameplay.
+**Engine: Godot 4.7.2 stable** · **Renderer: Compatibility** · **Primary target: Android**
 
-## Project status
+PERANG SARUNG is an original 3D battle royale project with an Indonesian identity and stylized, non-graphic sarong-themed gameplay. It uses genre-level feature inspiration only; it does not copy Free Fire's protected characters, art, UI, names, or code.
 
-**Foundation in progress — not a finished game or release build.**
+## Open project
 
-The connected repository was empty when development started. There were no existing character models or scenes to preserve. This first foundation adds the Unity project structure, core gameplay code, an automatically generated developer test arena, and a phone-friendly GitHub Actions build pipeline.
+Open this repository folder in Godot 4.7.2 stable. The project entry file is `project.godot`; the main scene is `scenes/main.tscn`.
 
-## Engine
+The initial arena and characters are assembled from code when the main scene starts. No manual scene wiring is required.
 
-- Unity **6000.3.30f1** (Unity 6.3 LTS patch line)
-- Main platforms: Android first, then iOS and PC
-- Code-first scene/bootstrap workflow: no manual scene assembly is required
-- GitHub Actions is the intended cloud build machine, so a local PC is not required for routine repository editing
+## Run from a phone
+
+You can edit files and manage builds using GitHub from your Android phone. Godot itself is not required on the phone for cloud builds.
+
+1. Open this repository's **Actions** tab.
+2. Select **PERANG SARUNG — Godot Android Debug**.
+3. Tap **Run workflow**.
+4. Wait for validation and Android export jobs to complete.
+5. Download the APK from the workflow Artifacts or its GitHub Release.
+
+Godot is free and open source. The cloud workflow installs OpenJDK 17, Android SDK components, and the matching official Godot Android debug template automatically. See the official Godot Android export setup documentation: https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html
+
+## Current playable foundation
+
+- Procedurally generated 3D training arena with Indonesian-inspired environment blockout.
+- Two original starter hero blockout models: Bima and Sari.
+- Third-person movement using WASD or a virtual touch joystick.
+- On-screen action, revive, item-use, and match-mode controls.
+- Solo, Duo, and Squad rule selection.
+- Abstract health, armor, knockdown, revive, and elimination state logic.
+- Dynamic shrinking safe zone with outside-zone pressure.
+- Optional simple test bots.
+- Ten non-weapon utility/recovery loot pickups.
 
 ## Official match rules
 
-- 50-player match target
-- Solo, Duo, and Squad
-- Bots are optional
-- Safe zone shrinks dynamically
-- Solo: reaching zero HP means immediate elimination
-- Duo/Squad: reaching zero HP enters knockdown; a living teammate may revive
-- Revive duration: 6 seconds
-- HP after revive: 50
-- Initial HP: 200
-- Armor tiers: 15%, 30%, and 45% base damage reduction
+- Target capacity: 50 players per match.
+- Modes: Solo, Duo, Squad.
+- Bots: optional.
+- Safe zone: dynamic and shrinking.
+- Solo: reaching zero HP results in immediate elimination.
+- Duo/Squad: reaching zero HP results in knockdown; a teammate can revive after six seconds.
+- HP after revive: 50.
+- Starting HP: 200.
+- Armor tiers: 15%, 30%, and 45% abstract game damage reduction.
 
-All combat is represented as non-graphic game logic. The project intentionally has no firearms, blades, or real-world weapon equipment. Loot is limited to non-weapon utility, carry, observation, communication, and recovery items.
+All combat values are fictional game mechanics. No firearms, blades, or weapon equipment are part of the game's design.
 
-## Source layout
+## Honest implementation status
 
-- `Assets/_Project/Scripts/Runtime`: match rules and runtime systems
-- `Assets/_Project/Scripts/Editor`: automatic developer-scene and build setup
-- `Assets/_Project/Tests`: lightweight edit-mode tests
-- `.github/workflows`: cloud validation and Android build
+The current build is an early playable systems prototype, not a finished 50-player online battle royale. The local arena currently simulates a few actors only. Dedicated servers, real 50-player networking, production character meshes, full Nusantara Island map, complete inventory interface, vehicles, ranked, social systems, anti-cheat, and production polish remain future milestones.
 
-## Build from a phone
+The two starter characters are original procedural blockout models. They are not final high-detail hero models yet.
 
-1. Open the repository in GitHub.
-2. Use **Actions** → **PERANG SARUNG — Android Debug Build** → **Run workflow**.
-3. The workflow validates the repository even when Unity credentials are not present.
-4. An actual APK build requires a Unity Personal `.ulf` license in the repository Actions secret named `UNITY_LICENSE`; `UNITY_EMAIL` and `UNITY_PASSWORD` are also required by GameCI. Never put license contents or account credentials in source files, issues, or chat.
-5. After the license secrets are configured, run the workflow again. The APK is uploaded as an artifact and attached to a GitHub Release.
+## Roadmap
 
-Unity Personal activation currently requires a Unity Hub activation step on a computer. If the owner only has a phone, a one-time activation by a trusted computer is still needed before Unity's cloud build can produce an APK. Editing this repository and running the non-Unity checks can be done from a phone.
-
-## Current implementation boundary
-
-This foundation does **not** claim that a 50-player online service, matchmaking, voice chat, anti-cheat, final Nusantara Island art, final hero character models, or a production-ready APK already exists. Those require subsequent implementation, assets, backend infrastructure, and verified builds. The generated arena is a developer test scene, not the final game map or character art.
-
-## Development rule
-
-Implement and test systems incrementally. Keep the original PERANG SARUNG identity, avoid copying Free Fire's protected characters/assets/UI, and do not mark features complete until they are implemented and tested.
+See [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md) for implemented systems and remaining milestones.

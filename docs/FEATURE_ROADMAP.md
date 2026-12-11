@@ -1,47 +1,51 @@
-# PERANG SARUNG — implementation roadmap
+# PERANG SARUNG — Godot implementation roadmap
 
-This roadmap records the agreed product direction. A roadmap entry is not proof that a feature is implemented.
+## Engine decision
 
-## Match rules
+Official project engine: **Godot 4.7.2 stable**, using the Compatibility renderer for broad Android device support. Godot 4.8 is still a release candidate as of 11 December 2026, so the stable 4.7.2 line is pinned for reproducible builds. Official release archive: https://godotengine.org/download/archive/
 
-- 50-player target per match.
-- Solo, Duo, and Squad modes.
-- Optional bot fill.
+## Official match decisions
+
+- 50-player target.
+- Solo, Duo, Squad.
+- Bots optional.
 - Dynamic shrinking safe zone.
-- Solo: zero HP leads directly to elimination.
-- Duo/Squad: zero HP enters knockdown; an eligible teammate can revive.
-- Initial HP 200; revive time 6 seconds; revived HP 50.
-- Armor tiers reduce game damage by 15%, 30%, and 45%.
+- Solo: zero HP means immediate elimination.
+- Duo/Squad: zero HP means knockdown; teammate revive takes six seconds.
+- Revived HP: 50.
+- Starting HP: 200.
+- Armor tiers: 15%, 30%, and 45% abstract game damage reduction.
+- No firearms, blades, or weapon equipment. Keep the sarong theme.
 
-## Implemented in this foundation
+## Implemented in the Godot foundation
 
-- Match mode and team-size rules.
-- Numeric HP and armor state.
+- Godot project, main scene, and code-generated 3D arena.
+- Two original procedural starter hero blockout models (Bima and Sari).
+- Keyboard and virtual joystick movement.
+- HUD with Solo/Duo/Squad selection, bot toggle, action, revive, and healing-item buttons.
+- Abstract HP and armor logic.
 - Solo elimination and Duo/Squad knockdown transitions.
-- Knockdown timeout and teammate revive transaction.
-- Dynamic shrinking safe-zone simulation with zone pressure.
-- Inventory capacity and non-weapon tool pickup data.
-- Starter non-weapon tool catalog: medical kit, bandage, water bottle, backpack, compass, binoculars, signal marker, traditional hand fan, folding mat, and woven protector.
-- Code-generated developer test arena and Android build entry point.
+- Knockdown timeout and six-second teammate revive.
+- Dynamic safe-zone shrink and zone pressure.
+- Loot pickups and ten non-weapon tool/support item types.
+- Android export preset and GitHub Actions pipeline.
 
-## Verification state
+## Next milestones
 
-The source files and automated repository checks are committed. The GitHub Actions structure/manifest validation passed, but Unity compilation, Play Mode testing, and Android APK generation remain unverified because the Unity license secrets are not configured yet.
+1. Upgrade both starter hero blockout models to high-quality original hero-style 3D characters with proper rigs, facial expressions, animation controllers, cosmetics, and skill/ultimate presentations.
+2. Create the full Nusantara Island environment: villages, town, market, rice fields, coast, forest, hills, industrial area, interiors, and optimized LODs.
+3. Complete gameplay: sarong-themed action animations, movement polish, full inventory, equipment progression, interaction system, match flow, results, and spectator mode.
+4. Implement optional bots with better navigation, loot use, and team behavior.
+5. Add dedicated authoritative multiplayer supporting 50 clients, matchmaking, party, reconnect, replication, and server validation.
+6. Add vehicles, weather, day/night, dynamic events, audio, and environment interactions.
+7. Add account profile, friends, guild, text/voice communication, ranked, missions, battle pass, shop, and seasonal events.
+8. Perform device profiling, performance optimization, QA, privacy/security review, and signed release preparation.
 
-## Next implementation milestones
+## Development quality rules
 
-1. Character production: original hero designs, rigged meshes, animation controller, cosmetics, and character selection. The empty source repository had no existing character models to import.
-2. Gameplay: responsive third-person mobile controls, interaction UI, match state machine, spectator flow, kill-free/non-graphic match feedback, and team result handling.
-3. Loot and map: authored Nusantara Island regions, spawn tables, inventory UI, item effects, safe-zone presentation, and environment audio.
-4. Multiplayer: dedicated authoritative server, 50-client capacity tests, matchmaking, parties, reconnect, replication, and server-side validation.
-5. Social and live systems: friends, clans, chat, ranked, progression, missions, shop, battle pass, seasonal events, and reporting.
-6. Vehicles and world simulation: vehicle physics, day/night, weather, NPC ambience, and performance streaming.
-7. Release quality: Android profiling, device matrix, automated tests, crash reporting, accessibility, privacy review, and signed production builds.
-
-## Design guardrails
-
-- Preserve PERANG SARUNG's Indonesian identity.
-- Do not include firearms, blades, or real-world weapon equipment.
-- Keep the game's action stylized and non-graphic.
-- Do not copy Free Fire's protected characters, assets, UI, names, or proprietary content. Use it only as a broad genre-completeness reference.
-- Implement in small, testable increments and only mark a feature done after verification.
+- Build systems incrementally and keep code testable.
+- Do not label a feature complete until it is implemented and tested.
+- Preserve the Indonesian identity of PERANG SARUNG.
+- Do not copy Free Fire's protected designs, characters, assets, or UI.
+- Keep action stylized and non-graphic.
+- Treat the current arena and hero blockouts as development assets, not final art.
