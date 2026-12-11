@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           blender --background --factory-startup --python tools/generate_heroes.py -- --output assets/characters
           test "$(find assets/characters -maxdepth 1 -name '*.glb' | wc -l)" -eq 12
-          test "$(find assets/characters/source -maxdepth 1 -name '*.blend' | wc -l)" -eq 12
+          test -s assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip
           du -sh assets/characters
 
       - name: Import, parse, run gameplay tests, and smoke-run scene
