@@ -9,6 +9,8 @@ signal ultimate_pressed
 signal revive_pressed
 signal item_pressed
 signal vehicle_pressed
+signal jump_pressed
+signal sprint_changed(active: bool)
 signal start_match(mode: int, bots: bool, character_index: int, match_size: int, bot_difficulty: int, loadout_id: String)
 signal restart_pressed
 signal mission_claim_requested(mission_id: String)
@@ -20,6 +22,7 @@ const HERO_VISUAL_SCRIPT = preload("res://scripts/hero_visual.gd")
 
 var _status_label: Label
 var _message_label: Label
+var _stamina_bar: ProgressBar
 var _profile_label: Label
 var _character_info_label: Label
 var _character_preview_world: Node3D
@@ -91,6 +94,23 @@ func _build_hud() -> void:
 	_message_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38))
 	root.add_child(_message_label)
 
+	_stamina_bar = ProgressBar.new()
+	_stamina_bar.name = "SprintStamina"
+	_stamina_bar.anchor_left = 0.0
+	_stamina_bar.anchor_top = 1.0
+	_stamina_bar.anchor_right = 0.0
+	_stamina_bar.anchor_bottom = 1.0
+	_stamina_bar.offset_left = 24.0
+	_stamina_bar.offset_top = -218.0
+	_stamina_bar.offset_right = 190.0
+	_stamina_bar.offset_bottom = -202.0
+	_stamina_bar.min_value = 0.0
+	_stamina_bar.max_value = 100.0
+	_stamina_bar.value = 100.0
+	_stamina_bar.show_percentage = false
+	_stamina_bar.tooltip_text = "Stamina untuk sprint dan melompat"
+	root.add_child(_stamina_bar)
+
 	_minimap = MINIMAP_SCRIPT.new()
 	_minimap.name = "MatchMiniMap"
 	_minimap.anchor_left = 1.0
@@ -109,6 +129,8 @@ func _build_hud() -> void:
 	_add_action_button(root, "REVIVE", -310, -170, -174, -110, func() -> void: revive_pressed.emit())
 	_add_action_button(root, "ITEM", -238, -242, -94, -182, func() -> void: item_pressed.emit())
 	_add_action_button(root, "KENDARAAN", -310, -242, -166, -182, func() -> void: vehicle_pressed.emit())
+	_add_action_button(root, "LOMPAT", -166, -314, -22, -254, func() -> void: jump_pressed.emit())
+	_add_hold_button(root, "SPRINT", -310, -314, -166, -254)
 
 
 func _add_action_button(root: Control, label_text: String, left: float, top: float, right: float, bottom: float, callback: Callable) -> void:
@@ -126,6 +148,33 @@ func _add_action_button(root: Control, label_text: String, left: float, top: flo
 	button.offset_bottom = bottom
 	button.pressed.connect(callback)
 	root.add_child(button)
+
+
+func _add_hold_button(root: Control, label_text: String, left: float, top: float, right: float, bottom: float) -> void:
+	var button := Button.new()
+	button.text = label_text
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 17)
+	button.anchor_left = 1.0
+	button.anchor_top = 1.0
+	button.anchor_right = 1.0
+	button.anchor_bottom = 1.0
+	button.offset_left = left
+	button.offset_top = top
+	button.offset_right = right
+	button.offset_bottom = bottom
+	button.button_down.connect(func() -> void: sprint_changed.emit(true))
+	button.button_up.connect(func() -> void: sprint_changed.emit(false))
+	root.add_child(button)
+
+
+func set_stamina(value: float) -> void:
+	if is_instance_valid(_stamina_bar):
+		_stamina_bar.value = clampf(value, 0.0, 100.0)
+
+
+func get_stamina_value() -> float:
+	return float(_stamina_bar.value) if is_instance_valid(_stamina_bar) else 0.0
 
 
 func _build_lobby() -> void:
