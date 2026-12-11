@@ -165,7 +165,11 @@ func _physics_process(delta: float) -> void:
 		if jump_key_down and not _jump_key_was_down:
 			perform_jump()
 		_jump_key_was_down = jump_key_down
-	is_sprinting = _sprint_requested and stamina > 0.5 and life_state == LifeState.ALIVE and not vehicle_mode
+	var has_movement_input := mobile_input.length() > 0.1
+	if is_local_player:
+		has_movement_input = has_movement_input or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_A)
+		has_movement_input = has_movement_input or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)
+	is_sprinting = _sprint_requested and has_movement_input and stamina > 0.5 and life_state == LifeState.ALIVE and not vehicle_mode
 	_update_stamina(delta)
 
 	if life_state == LifeState.KNOCKED_DOWN:
@@ -519,7 +523,7 @@ func _complete_revive_after(reviver: PlayerActor, start_damage_sequence: int, to
 		stats_changed.emit(self)
 	else:
 		revive_locked = false
-	if valid_reviver:
+	if is_instance_valid(reviver):
 		reviver.is_reviving = false
 
 
