@@ -24,6 +24,11 @@ var _skill_timer: float = 0.0
 var _ultimate_timer: float = 0.0
 var _hit_timer: float = 0.0
 var _built: bool = false
+var _uses_blender_model: bool = false
+var _imported_model: Node3D
+var _skeleton: Skeleton3D
+var _animation_player: AnimationPlayer
+var _active_animation: String = ""
 
 
 func build(profile: Dictionary) -> void:
@@ -47,6 +52,11 @@ func build(profile: Dictionary) -> void:
 	_rig_root = Node3D.new()
 	_rig_root.name = "RigRoot"
 	add_child(_rig_root)
+
+	if _load_blender_model(profile):
+		_create_action_ring()
+		_built = true
+		return
 
 	var pelvis := Node3D.new()
 	pelvis.name = "Pelvis"
@@ -130,6 +140,13 @@ func build(profile: Dictionary) -> void:
 		5:
 			_add_box(_torso, "SleeveMark", Vector3(0.20, 0.18, 0.035), Vector3(-0.31, 0.18, -0.19), accent)
 
+	_create_action_ring()
+
+	_built = true
+
+
+
+func _create_action_ring() -> void:
 	_action_ring = MeshInstance3D.new()
 	_action_ring.name = "AbilityRing"
 	var ring_mesh := TorusMesh.new()
@@ -150,8 +167,138 @@ func build(profile: Dictionary) -> void:
 	_action_ring.material_override = _ring_material
 	_rig_root.add_child(_action_ring)
 
-	_built = true
 
+func _load_blender_model(profile: Dictionary) -> bool:
+	var hero_id := str(profile.get("id", "")).to_lower()
+	var model_path := "res://assets/characters/%s.glb" % hero_id
+	if hero_id.is_empty() or not ResourceLoader.exists(model_path):
+		return false
+	var packed := load(model_path) as PackedScene
+	if packed == null:
+		push_warning("Blender hero asset could not be loaded: " + model_path)
+		return false
+	var instance := packed.instantiate() as Node3D
+	if instance == null:
+		push_warning("Blender hero asset has no Node3D root: " + model_path)
+		return false
+	instance.name = "BlenderHero_" + hero_id
+	_rig_root.add_child(instance)
+	_skeleton = _find_skeleton(instance)
+	if _skeleton == null or _skeleton.get_bone_count() < 18:
+		instance.queue_free()
+		_skeleton = null
+		return false
+	_imported_model = instance
+	_animation_player = _find_animation_player(instance)
+	_uses_blender_model = true
+	return true
+
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found := _find_skeleton(child)
+		if found != null:
+			return found
+	return null
+
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func has_blender_model() -> bool:
+	return _uses_blender_model
+
+
+func get_skeleton_bone_count() -> int:
+	return _skeleton.get_bone_count() if is_instance_valid(_skeleton) else 0
+
+
+func get_model_animation_names() -> PackedStringArray:
+	return _animation_player.get_animation_list() if is_instance_valid(_animation_player) else PackedStringArray()
+
+
+func _resolve_animation_name(clip_name: String) -> String:
+	if not is_instance_valid(_animation_player):
+		return ""
+	for animation_name in _animation_player.get_animation_list():
+		if str(animation_name).to_lower().ends_with(clip_name.to_lower()):
+			return str(animation_name)
+	return ""
+
+
+func _play_imported_animation(clip_name: String, looped: bool) -> bool:
+	var resolved := _resolve_animation_name(clip_name)
+	if resolved.is_empty():
+		return false
+	var animation := _animation_player.get_animation(resolved)
+	animation.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
+	if _active_animation != resolved or not _animation_player.is_playing():
+		_animation_player.play(resolved, 0.12, 1.0)
+		_active_animation = resolved
+	return true
+
+
+func _update_imported_animation(planar_speed: float, life_state: int) -> void:
+	var desired := "Idle"
+	var looped := true
+	if life_state >= 1:
+		desired = "Knockdown"
+	elif _ultimate_timer > 0.0:
+		desired = "Ultimate"
+	elif _skill_timer > 0.0:
+		desired = "Skill"
+	elif _action_timer > 0.0:
+		desired = "SarungAction"
+	elif _hit_timer > 0.0:
+		desired = "Hit"
+	elif planar_speed > 0.22:
+		desired = "Run"
+	if desired in ["SarungAction", "Skill", "Ultimate", "Hit"]:
+		looped = false
+	if not _play_imported_animation(desired, looped):
+		_drive_imported_rig(planar_speed, life_state)
+
+
+func _drive_imported_rig(planar_speed: float, life_state: int) -> void:
+	if not is_instance_valid(_skeleton):
+		return
+	var stride := sin(_phase) * clampf(planar_speed / 5.5, 0.0, 1.0)
+	for bone_index in range(_skeleton.get_bone_count()):
+		_skeleton.set_bone_pose_rotation(bone_index, Quaternion.IDENTITY)
+	_set_bone_rotation("upper_arm.L", Vector3(stride * 0.65, 0.0, 0.0))
+	_set_bone_rotation("upper_arm.R", Vector3(-stride * 0.65, 0.0, 0.0))
+	_set_bone_rotation("thigh.L", Vector3(-stride * 0.6, 0.0, 0.0))
+	_set_bone_rotation("thigh.R", Vector3(stride * 0.6, 0.0, 0.0))
+	if life_state >= 1:
+		_set_bone_rotation("spine", Vector3(0.0, 0.0, 0.75))
+
+
+func _set_bone_rotation(bone_name: String, euler: Vector3) -> void:
+	if not is_instance_valid(_skeleton):
+		return
+	var bone_index := _skeleton.find_bone(bone_name)
+	if bone_index >= 0:
+		_skeleton.set_bone_pose_rotation(bone_index, Quaternion.from_euler(euler))
+
+
+func _update_ability_ring() -> void:
+	if not is_instance_valid(_action_ring):
+		return
+	var ability_time := maxf(_skill_timer / 1.1, _ultimate_timer / 1.5)
+	_action_ring.visible = ability_time > 0.01
+	_action_ring.scale = Vector3.ONE * (1.0 + (1.0 - ability_time) * 0.9)
+	var ring_color: Color = _ring_material.albedo_color
+	ring_color.a = clampf(ability_time, 0.0, 0.88)
+	_ring_material.albedo_color = ring_color
 
 func _build_arm(parent: Node3D, label: String, x: float, skin: Color, sleeve: Color, accent: Color) -> Node3D:
 	var shoulder := Node3D.new()
@@ -189,20 +336,20 @@ func _build_leg(parent: Node3D, label: String, x: float) -> Node3D:
 
 
 func play_action_animation() -> void:
-	_action_timer = 0.48
+	_action_timer = 0.82
 
 
 func play_skill_animation() -> void:
-	_skill_timer = 0.85
+	_skill_timer = 1.1
 
 
 func play_ultimate_animation() -> void:
-	_ultimate_timer = 1.35
-	_skill_timer = maxf(_skill_timer, 0.5)
+	_ultimate_timer = 1.5
+	_skill_timer = maxf(_skill_timer, 0.75)
 
 
 func play_hit_reaction() -> void:
-	_hit_timer = 0.22
+	_hit_timer = 0.35
 
 
 func is_animation_active() -> bool:
@@ -228,6 +375,12 @@ func _process(delta: float) -> void:
 		vertical_speed = body.velocity.y
 		grounded = body.is_on_floor()
 		life_state = int(actor.get("life_state"))
+
+	if _uses_blender_model:
+		_phase += delta * lerpf(2.3, 10.5, clampf(planar_speed / 5.5, 0.0, 1.0))
+		_update_imported_animation(planar_speed, life_state)
+		_update_ability_ring()
+		return
 
 	_run_blend = move_toward(_run_blend, clampf(planar_speed / 5.5, 0.0, 1.0), delta * 8.0)
 	_phase += delta * lerpf(2.3, 10.5, _run_blend)
