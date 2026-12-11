@@ -133,7 +133,7 @@ func _build_nusantara_map() -> void:
 		var x := -145.0 + float(i % 4) * 17.0
 		var z := -118.0 + float(i / 4) * 24.0
 		_add_rice_patch(Vector3(x, 0, z))
-	for i in range(44):
+	for i in range(18):
 		var x := randf_range(-145.0, 145.0)
 		var z := randf_range(-140.0, 130.0)
 		if absf(x) < 18.0 or absf(z) < 16.0:
@@ -657,8 +657,30 @@ func _add_district_marker(label_text: String, at: Vector3) -> void:
 	_district_markers.append(label)
 
 
+
 func _build_imported_vegetation() -> void:
 	var vegetation_ids := WORLD_ASSETS.VEGETATION_NAMES
+	var tree_names := ["Tree", "Pine", "Twisted Tree", "Dead Tree"]
+
+	# Put detailed, textured canopy models in readable forest clusters rather than
+	# scattering only a few trees among small decorative plants.
+	for index in range(36):
+		var at := Vector3.ZERO
+		if index < 24:
+			at = Vector3(randf_range(91.0, 151.0), 0.0, randf_range(99.0, 147.0))
+		else:
+			at = Vector3(randf_range(-151.0, -92.0), 0.0, randf_range(7.0, 64.0))
+		var tree_name := str(tree_names[index % tree_names.size()])
+		var tree_scale := randf_range(0.98, 1.32)
+		var tree := WORLD_ASSETS.spawn_model(
+			self, WORLD_ASSETS.vegetation_path(tree_name), at,
+			tree_scale, randf_range(0.0, TAU)
+		)
+		if is_instance_valid(tree):
+			tree.add_to_group("imported_realistic_trees")
+
+	# Retain the smaller plants and ground dressing, but do not use tiny tree variants
+	# as substitutes for the full-size canopy models above.
 	for index in range(56):
 		var region := index % 3
 		var at := Vector3.ZERO
@@ -669,11 +691,13 @@ func _build_imported_vegetation() -> void:
 		else:
 			at = Vector3(randf_range(-145.0, 142.0), 0.0, randf_range(112.0, 142.0))
 		var name := str(vegetation_ids[index % vegetation_ids.size()])
+		if name in tree_names:
+			continue
 		var scale_value := randf_range(0.72, 1.18)
-		if name in ["Tree", "Pine", "Twisted Tree", "Dead Tree"]:
-			scale_value = randf_range(0.9, 1.28)
-		WORLD_ASSETS.spawn_model(self, WORLD_ASSETS.vegetation_path(name), at, scale_value, randf_range(0.0, TAU))
-
+		WORLD_ASSETS.spawn_model(
+			self, WORLD_ASSETS.vegetation_path(name), at,
+			scale_value, randf_range(0.0, TAU)
+		)
 
 func _build_road_asset_props() -> void:
 	var props := [
