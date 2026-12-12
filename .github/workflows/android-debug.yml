@@ -1,4 +1,4 @@
-name: PERANG SARUNG — Godot V1.09 Android Debug
+name: PERANG SARUNG — Godot V1.10 Android Debug
 
 concurrency:
   group: perang-sarung-${{ github.ref }}
@@ -32,7 +32,7 @@ env:
 
 jobs:
   validate:
-    name: Validate and smoke-test Godot V1.09
+    name: Validate and smoke-test Godot V1.10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -150,7 +150,7 @@ jobs:
 
 
   android-debug:
-    name: Build and publish V1.09 Android Debug APK
+    name: Build and publish V1.10 Android Debug APK
     needs: validate
     runs-on: ubuntu-latest
     steps:
@@ -204,7 +204,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build_templates/android_debug.perfetto.apk
-          key: godot-4.7.2-v109-android-debug-perfetto-template
+          key: godot-4.7.2-v110-android-debug-perfetto-template
 
       - name: Download and verify official Godot Android debug template
         if: steps.android-template-cache.outputs.cache-hit != 'true'
@@ -252,16 +252,16 @@ jobs:
           set -euo pipefail
           mkdir -p build/android
           godot --headless --editor --path . --quit
-          godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-V1.09-DEBUG.apk
-          test -s build/android/PERANG-SARUNG-V1.09-DEBUG.apk
-          apk_bytes="$(stat -c%s build/android/PERANG-SARUNG-V1.09-DEBUG.apk)"
+          godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-V1.10-DEBUG.apk
+          test -s build/android/PERANG-SARUNG-V1.10-DEBUG.apk
+          apk_bytes="$(stat -c%s build/android/PERANG-SARUNG-V1.10-DEBUG.apk)"
           echo "APK_SIZE_BYTES=$apk_bytes"
           if [ "$apk_bytes" -le 104857600 ]; then
             echo "APK is below the requested 100 MiB; refusing to publish this build."
             exit 1
           fi
-          unzip -t build/android/PERANG-SARUNG-V1.09-DEBUG.apk >/dev/null
-          apk_entries="$(unzip -Z1 build/android/PERANG-SARUNG-V1.09-DEBUG.apk)"
+          unzip -t build/android/PERANG-SARUNG-V1.10-DEBUG.apk >/dev/null
+          apk_entries="$(unzip -Z1 build/android/PERANG-SARUNG-V1.10-DEBUG.apk)"
           printf '%s\n' "$apk_entries" | grep -q '^lib/arm64-v8a/'
           echo "APK_ZIP_INTEGRITY=passed"
           echo "APK_ARM64_NATIVE_RUNTIME=present"
@@ -270,15 +270,15 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PERANG-SARUNG-V1.09-Android-Debug-${{ github.run_number }}
-          path: build/android/PERANG-SARUNG-V1.09-DEBUG.apk
+          name: PERANG-SARUNG-V1.10-Android-Debug-${{ github.run_number }}
+          path: build/android/PERANG-SARUNG-V1.10-DEBUG.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: perangsarung-v109-debug-${{ github.run_number }}
-          name: PERANG SARUNG V1.09 Android Debug ${{ github.run_number }}
-          files: build/android/PERANG-SARUNG-V1.09-DEBUG.apk
+          tag_name: perangsarung-v110-debug-${{ github.run_number }}
+          name: PERANG SARUNG V1.10 Android Debug ${{ github.run_number }}
+          files: build/android/PERANG-SARUNG-V1.10-DEBUG.apk
           generate_release_notes: true

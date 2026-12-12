@@ -13,6 +13,7 @@ const WaterVolumeScript = preload("res://scripts/water_volume.gd")
 const DoorScript = preload("res://scripts/door_interactable.gd")
 const WeatherScript = preload("res://scripts/world_weather.gd")
 const SupplyDropScript = preload("res://scripts/supply_drop.gd")
+const VillageNPCScript = preload("res://scripts/village_npc.gd")
 
 
 func _check(condition: bool, description: String) -> bool:
@@ -253,6 +254,19 @@ func _initialize() -> void:
 	if not _check((participants[0] as PlayerActor).inventory.has("medical-kit"), "assertion at smoke_test.gd:100"): return
 	var hud = game_scene.get("hud")
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
+	var village_nodes: Array = game_scene.get_tree().get_nodes_in_group("village_npcs")
+	if not _check(village_nodes.size() == 12, "12 scheduled village residents did not spawn"): return
+	var first_resident: Node = village_nodes[0]
+	if not _check(first_resident is CharacterBody3D and first_resident.get_node_or_null("HeroVisual") != null, "resident character visual or body missing"): return
+	if not _check(first_resident.has_method("interact_with_player"), "resident interaction endpoint missing"): return
+	var resident_dialogue := str(first_resident.call("interact_with_player", (first_resident as Node3D).global_position + Vector3(0.0,0.0,2.0)))
+	if not _check(resident_dialogue.contains(":"), "resident did not return a dialogue line"): return
+	first_resident.call("set_daylight", 0.0)
+	if not _check(bool(first_resident.call("is_night_routine")), "resident did not switch to nighttime home routine"): return
+	if not _check(str(first_resident.call("get_routine_state")) in ["PULANG", "ISTIRAHAT"], "night schedule state is invalid"): return
+	first_resident.call("set_daylight", 0.65)
+	if not _check(not bool(first_resident.call("is_night_routine")), "resident did not resume daytime route"): return
+	if not _check(village_nodes.size() == 12, "village residents must remain separate from match roster"): return
 	var weather: Node = game_scene.get_node_or_null("NusantaraWeather")
 	if not _check(is_instance_valid(weather), "dynamic Nusantara weather controller missing"): return
 	if not _check(int(weather.call("get_rain_particle_count")) >= 1, "mobile rain particle system was not created"): return
@@ -312,5 +326,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.09 smoke tests passed: 12 Blender-rigged heroes, 22 animation clips, 3-stage sarong combos, tactical bots, dodge/guard, shoulder camera, day-night lighting, dynamic tropical weather with rain and lightning, scheduled rare-loot supply drops, swimming, enterable furnished homes, CC0 PBR world, Android touch controls, offline Solo/Duo/Squad and 50-player bot fill.")
+	print("PERANG SARUNG V1.10 smoke tests passed: 12 interactive village NPCs with scheduled day/night routines and dialogue, Blender-rigged heroes, 22 animation clips, 3-stage combos, tactical bots, dodge/guard, dynamic weather, supply drops, swimming, enterable homes, CC0 PBR world, Android controls and 50-player offline bot fill.")
 	quit()

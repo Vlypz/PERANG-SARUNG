@@ -13,6 +13,7 @@ const GRASS_SHADER = preload("res://shaders/wind_grass.gdshader")
 const WATER_SHADER = preload("res://shaders/water_surface.gdshader")
 const WEATHER_SCRIPT = preload("res://scripts/world_weather.gd")
 const SUPPLY_DROP_SCRIPT = preload("res://scripts/supply_drop.gd")
+const VILLAGE_NPC_SCRIPT = preload("res://scripts/village_npc.gd")
 
 var local_player: PlayerActor
 var all_actors: Array[PlayerActor] = []
@@ -55,6 +56,9 @@ var world_weather: WorldWeather
 var _supply_drop_count: int = 0
 var _next_supply_drop_time: float = 70.0
 var _supply_drop_warning_sent: bool = false
+var _village_population: Node3D
+var _village_npcs: Array[Node3D] = []
+var _population_update_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -72,6 +76,7 @@ func _ready() -> void:
 	_apply_local_settings(settings_data)
 	_build_nusantara_map()
 	_build_map_details()
+	_spawn_village_population()
 	_build_imported_vegetation()
 	_build_road_asset_props()
 	_build_dynamic_grass()
@@ -88,6 +93,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(world_weather):
 		var weather_focus := local_player.global_position if is_instance_valid(local_player) else Vector3.ZERO
 		world_weather.update_weather(delta, _world_daylight, weather_focus)
+	_update_village_population(delta)
 	if not match_started or match_finished:
 		return
 	match_time += delta
@@ -900,6 +906,65 @@ func _build_camera() -> void:
 	add_child(camera)
 
 
+
+
+func _spawn_village_population() -> void:
+	_village_population = Node3D.new()
+	_village_population.name = "VillagePopulation"
+	add_child(_village_population)
+	_village_npcs.clear()
+	var residents: Array[Dictionary] = [
+		{"name":"Pak Jaya","role":"PEDAGANG","profile":0,"home":Vector3(-42.0,0.0,-92.0),"work":Vector3(-8.0,0.0,-88.0),"route":[Vector3(-8.0,0.0,-88.0),Vector3(18.0,0.0,-88.0),Vector3(30.0,0.0,-73.0),Vector3(16.0,0.0,-48.0),Vector3(-12.0,0.0,-48.0),Vector3(-30.0,0.0,-61.0)]},
+		{"name":"Bu Rini","role":"PEDAGANG","profile":1,"home":Vector3(34.0,0.0,-43.0),"work":Vector3(8.0,0.0,-53.0),"route":[Vector3(8.0,0.0,-53.0),Vector3(28.0,0.0,-53.0),Vector3(34.0,0.0,-67.0),Vector3(8.0,0.0,-82.0),Vector3(-18.0,0.0,-82.0)]},
+		{"name":"Dedi","role":"KURIR","profile":2,"home":Vector3(39.0,0.0,-43.0),"work":Vector3(32.0,0.0,-86.0),"route":[Vector3(32.0,0.0,-86.0),Vector3(38.0,0.0,-60.0),Vector3(22.0,0.0,-43.0),Vector3(-18.0,0.0,-43.0)]},
+		{"name":"Pak Hasan","role":"WARGA DESA","profile":3,"home":Vector3(-137.0,0.0,-32.0),"work":Vector3(-112.0,0.0,-47.0),"route":[Vector3(-112.0,0.0,-47.0),Vector3(-86.0,0.0,-47.0),Vector3(-66.0,0.0,-31.0),Vector3(-82.0,0.0,-9.0),Vector3(-124.0,0.0,-9.0)]},
+		{"name":"Mira","role":"WARGA DESA","profile":4,"home":Vector3(-54.0,0.0,35.0),"work":Vector3(-92.0,0.0,28.0),"route":[Vector3(-92.0,0.0,28.0),Vector3(-125.0,0.0,29.0),Vector3(-136.0,0.0,5.0),Vector3(-112.0,0.0,-4.0),Vector3(-78.0,0.0,12.0)]},
+		{"name":"Beni","role":"WARGA DESA","profile":5,"home":Vector3(-54.0,0.0,-8.0),"work":Vector3(-53.0,0.0,25.0),"route":[Vector3(-53.0,0.0,25.0),Vector3(-39.0,0.0,45.0),Vector3(-20.0,0.0,45.0),Vector3(-20.0,0.0,12.0),Vector3(-39.0,0.0,-10.0)]},
+		{"name":"Pak Tono","role":"PETANI","profile":6,"home":Vector3(-148.0,0.0,-142.0),"work":Vector3(-126.0,0.0,-119.0),"route":[Vector3(-126.0,0.0,-119.0),Vector3(-109.0,0.0,-130.0),Vector3(-97.0,0.0,-108.0),Vector3(-132.0,0.0,-99.0),Vector3(-145.0,0.0,-121.0)]},
+		{"name":"Bu Sulasih","role":"PETANI","profile":7,"home":Vector3(-86.0,0.0,-145.0),"work":Vector3(-115.0,0.0,-114.0),"route":[Vector3(-115.0,0.0,-114.0),Vector3(-94.0,0.0,-105.0),Vector3(-81.0,0.0,-123.0),Vector3(-98.0,0.0,-139.0)]},
+		{"name":"Pak Made","role":"NELAYAN","profile":8,"home":Vector3(-63.0,0.0,128.0),"work":Vector3(29.0,0.0,137.0),"route":[Vector3(29.0,0.0,137.0),Vector3(45.0,0.0,132.0),Vector3(58.0,0.0,124.0),Vector3(22.0,0.0,118.0),Vector3(-19.0,0.0,118.0)]},
+		{"name":"Nisa","role":"NELAYAN","profile":9,"home":Vector3(72.0,0.0,118.0),"work":Vector3(42.0,0.0,145.0),"route":[Vector3(42.0,0.0,145.0),Vector3(56.0,0.0,143.0),Vector3(60.0,0.0,127.0),Vector3(34.0,0.0,118.0)]},
+		{"name":"Raka","role":"WARGA KOTA","profile":10,"home":Vector3(116.0,0.0,-48.0),"work":Vector3(112.0,0.0,-88.0),"route":[Vector3(112.0,0.0,-88.0),Vector3(123.0,0.0,-75.0),Vector3(110.0,0.0,-54.0),Vector3(86.0,0.0,-45.0)]},
+		{"name":"Intan","role":"WARGA KOTA","profile":11,"home":Vector3(35.0,0.0,-118.0),"work":Vector3(65.0,0.0,-111.0),"route":[Vector3(65.0,0.0,-111.0),Vector3(106.0,0.0,-111.0),Vector3(115.0,0.0,-95.0),Vector3(87.0,0.0,-86.0),Vector3(52.0,0.0,-91.0)]}
+	]
+	for index in range(residents.size()):
+		var resident: Dictionary = residents[index]
+		var profile: Dictionary = CharacterCatalog.get_character(int(resident["profile"])).duplicate(true)
+		profile["style"] = int(resident["profile"])
+		profile["name"] = str(resident["name"])
+		var citizen: VillageNPC = VILLAGE_NPC_SCRIPT.new()
+		citizen.configure(profile, str(resident["name"]), str(resident["role"]), resident["home"], resident["work"], resident["route"])
+		citizen.position = resident["home"]
+		citizen.name = "Resident_%02d" % (index + 1)
+		_village_population.add_child(citizen)
+		_village_npcs.append(citizen)
+
+
+func _update_village_population(delta: float) -> void:
+	_population_update_timer -= delta
+	if _population_update_timer > 0.0:
+		return
+	_population_update_timer = 0.5
+	for citizen in _village_npcs:
+		if is_instance_valid(citizen) and citizen.has_method("set_daylight"):
+			citizen.call("set_daylight", _world_daylight)
+
+
+func _find_nearest_village_npc(max_distance: float = 4.2) -> Node3D:
+	if not is_instance_valid(local_player):
+		return null
+	var nearest: Node3D
+	var best_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("village_npcs"):
+		if not is_instance_valid(candidate) or not candidate is Node3D:
+			continue
+		var citizen := candidate as Node3D
+		var distance := local_player.global_position.distance_to(citizen.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			nearest = citizen
+	return nearest
+
 func _build_hud() -> void:
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
@@ -1240,6 +1305,13 @@ func _on_sprint_changed(active: bool) -> void:
 func _on_interact() -> void:
 	if not is_instance_valid(local_player) or local_player.life_state != PlayerActor.LifeState.ALIVE:
 		return
+	var nearest_citizen := _find_nearest_village_npc(4.2)
+	if nearest_citizen != null:
+		var dialogue := str(nearest_citizen.call("interact_with_player", local_player.global_position))
+		hud.show_message(dialogue)
+		if is_instance_valid(game_audio):
+			game_audio.play_effect("action")
+		return
 	var nearest_door: Node
 	var nearest_distance := 3.2
 	for node in get_tree().get_nodes_in_group("interactable_doors"):
@@ -1382,12 +1454,14 @@ func _update_status() -> void:
 		return
 	var timer_text := "%02d:%02d" % [int(match_time) / 60, int(match_time) % 60]
 	var weather_name := world_weather.get_state_name() if is_instance_valid(world_weather) else "CERAH"
-	hud.set_status(
-		"%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s  •  %s  •  %s" % [
-			"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count, match_target_size,
-			local_player.get_status_text(), kills, timer_text, _world_phase_name(), weather_name
-		]
-	)
+	var status_text := "%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s  •  %s  •  %s" % [
+		"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count, match_target_size,
+		local_player.get_status_text(), kills, timer_text, _world_phase_name(), weather_name
+	]
+	var nearby_citizen := _find_nearest_village_npc(4.2)
+	if nearby_citizen != null:
+		status_text += "\nDEKATI %s • TEKAN INTERAKSI" % str(nearby_citizen.call("get_interaction_prompt"))
+	hud.set_status(status_text)
 	hud.set_stamina(local_player.stamina)
 	if is_instance_valid(safe_zone):
 		hud.update_minimap(local_player.global_position, local_player.team_id, all_actors, safe_zone.current_radius)

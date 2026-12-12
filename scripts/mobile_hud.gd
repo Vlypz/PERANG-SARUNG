@@ -89,8 +89,8 @@ func _build_hud() -> void:
 
 	_status_label = Label.new()
 	_status_label.position = Vector2(22, 18)
-	_status_label.size = Vector2(560, 92)
-	_status_label.add_theme_font_size_override("font_size", 19)
+	_status_label.size = Vector2(760, 118)
+	_status_label.add_theme_font_size_override("font_size", 17)
 	_status_label.add_theme_color_override("font_color", Color(1, 1, 1))
 	root.add_child(_status_label)
 
