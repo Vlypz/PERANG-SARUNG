@@ -267,11 +267,11 @@ func _initialize() -> void:
 	game_scene.call("_update_supply_drop_event")
 	var hud_message: Label = hud.get("_message_label")
 	if not _check(is_instance_valid(hud_message) and hud_message.text.contains("10 DETIK"), "supply drop warning did not appear before landing"): return
-	var loot_count_before_drop := game_scene.get_tree().get_nodes_in_group("loot").size()
+	var loot_count_before_drop: int = game_scene.get_tree().get_nodes_in_group("loot").size()
 	game_scene.set("match_time", 70.1)
 	game_scene.call("_update_supply_drop_event")
 	await process_frame
-	var active_drops := game_scene.get_tree().get_nodes_in_group("supply_drops")
+	var active_drops: Array = game_scene.get_tree().get_nodes_in_group("supply_drops")
 	if not _check(active_drops.size() == 1, "scheduled supply drop did not spawn"): return
 	if not _check(game_scene.get_tree().get_nodes_in_group("loot").size() == loot_count_before_drop + 4, "supply drop must grant four rare pickups"): return
 	var supply_visual: Node = active_drops[0]
