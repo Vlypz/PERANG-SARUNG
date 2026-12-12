@@ -1,17 +1,26 @@
-# PERANG SARUNG — V1.05 Android Debug
+# PERANG SARUNG — V1.07 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
-**App version:** 1.04 · **Build type:** Debug · **Game mode:** Offline bot match
+**App version:** 1.07 · **Build type:** Debug · **Game mode:** Offline bot match
 
 PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale titles are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
 
-## V1.05 — character motion, gameplay and world pass
+## V1.07 — movement, swimming, enterable homes and visual upgrades
+
+- Improved animation crossfades and movement acceleration for less rigid running and direction changes.
+- Added dedicated death, swim-idle and swim-stroke clips to each Blender-rigged hero.
+- The river and sea now use an animated water shader and swim volumes; players get buoyancy and directional swimming, with jump input acting as a swim stroke.
+- Fourteen village/coastal houses use separate wall collisions and real doorway openings. The new INTERAKSI control swings each hinged door smoothly.
+- Blender exports a furnished interior GLB with bedroom, living, dining and kitchen furniture; the same authored asset is instantiated inside each enterable home.
+- Blender renders one 512×512 portrait from each matching hero model. The lobby selection card displays the selected hero's own rendered portrait.
+
+## V1.06 — character motion, gameplay and world pass
 
 ### 1. Character models and animation
 - Twelve separate Blender-generated hero models with 23-bone armatures, skinned meshes, facial geometry and distinct outfits.
 - PBR woven fabric materials and additional sarong diamond/hem details.
-- Sixteen exported clips per hero: Idle, Walk, Run, Sprint, Jump, Fall, Land, Revive, Victory, SarungAction, Skill, Ultimate, Hit, Knockdown, Blink and Talk.
-- The game selects locomotion, airborne, landing, action, revive, victory and facial animation clips from actual player/bot state.
+- Nineteen exported clips per hero, including Idle, Walk, Run, Sprint, Jump, Fall, Land, Revive, Victory, SarungAction, Skill, Ultimate, Hit, Knockdown, Death, SwimIdle, Swim, Blink and Talk.
+- The game selects locomotion, airborne, landing, action, revive, victory, death and swim clips from actual player/bot state.
 - Lobby 3D hero preview remains available with idle rotation and optimized hidden rendering.
 - Editable Blender source archive: `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`.
 
@@ -37,7 +46,7 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 - Character victory animation is played on a match win.
 - Jump, landing, sprint, revive and vehicle sounds are connected to gameplay events.
 
-## V1.05 — environment, characters and mobile presentation
+## V1.06 — environment, characters and mobile presentation
 
 - Android launches in landscape orientation. Running the project with Godot Play still starts its configured main scene; the first visible game screen is the lobby, and the match waits for the Start button.
 - 26 vegetation GLBs, 21 city building GLBs and 72 road/traffic prop GLBs from a pinned GitHub source commit are imported. 21 of the buildings replace the city/industrial blockout buildings, with collision volumes retained.
@@ -61,7 +70,7 @@ GitHub Actions installs Blender/NumPy, regenerates the 12 hero models, imports t
 
 From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.05 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
 
-Expected APK name: `PERANG-SARUNG-V1.05-DEBUG.apk`
+Expected APK name: `PERANG-SARUNG-V1.07-DEBUG.apk`
 
 ## Honest V1.05 boundary
 
@@ -72,4 +81,4 @@ Internet multiplayer with up to 50 human players, authoritative dedicated server
 The Debug APK is for development/testing, not production Play Store signing. It still needs installation and performance testing on physical Android devices.
 
 
-**V1.05 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.
+**V1.07 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.
