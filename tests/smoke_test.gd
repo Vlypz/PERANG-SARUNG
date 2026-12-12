@@ -41,7 +41,7 @@ func _initialize() -> void:
 		if not _check(hero_visual.has_blender_model(), "missing imported Blender model: " + str(hero_profile.get("id"))): return
 		if not _check(hero_visual.get_skeleton_bone_count() >= 23, "incomplete armature: " + str(hero_profile.get("id"))): return
 		var clips := hero_visual.get_model_animation_names()
-		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Death", "SwimIdle", "Swim", "Blink", "Talk"]:
+		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Death", "SwimIdle", "Swim", "SarungCombo2", "SarungCombo3", "Dodge", "Blink", "Talk"]:
 			var clip_found := false
 			for clip_name in clips:
 				if str(clip_name).to_lower().ends_with(str(expected_clip).to_lower()):
@@ -89,6 +89,60 @@ func _initialize() -> void:
 	await process_frame
 	if not _check(water_volume is Area3D and water_volume.is_in_group("water_volumes"), "swim volume did not initialize"): return
 	water_volume.queue_free()
+	await process_frame
+
+	# Three-hit combo: each consecutive input advances damage and the matching clip.
+	var combo_user = Actor.new()
+	combo_user.setup(Catalog.get_character(0), 0, Rules.Mode.SOLO, true, false)
+	combo_user.position = Vector3(2000.0, 0.0, 0.0)
+	var combo_target = Actor.new()
+	combo_target.setup(Catalog.get_character(1), 1, Rules.Mode.SOLO, false, false)
+	combo_target.position = Vector3(2000.0, 0.0, -2.0)
+	root.add_child(combo_user)
+	root.add_child(combo_target)
+	await process_frame
+	combo_user.perform_action()
+	if not _check(combo_target.current_health < Actor.MAX_HEALTH, "first sarong combo did not hit an enemy in front"): return
+	var first_combo_health := combo_target.current_health
+	combo_user.set("_action_cooldown", 0.0)
+	combo_user.perform_action()
+	if not _check(int(combo_user.get("combo_step")) == 2 and combo_target.current_health < first_combo_health, "second combo stage did not chain"): return
+	combo_user.set("_action_cooldown", 0.0)
+	combo_user.perform_action()
+	if not _check(int(combo_user.get("combo_step")) == 3 and combo_target.current_health < first_combo_health, "third combo stage did not trigger"): return
+
+	# A front-facing guard blocks a meaningful part of incoming damage.
+	var guard_attacker = Actor.new()
+	guard_attacker.setup(Catalog.get_character(2), 0, Rules.Mode.SOLO, false, false)
+	guard_attacker.position = Vector3(2010.0, 0.0, -4.0)
+	var guard_target = Actor.new()
+	guard_target.setup(Catalog.get_character(3), 1, Rules.Mode.SOLO, false, false)
+	guard_target.position = Vector3(2010.0, 0.0, -2.0)
+	root.add_child(guard_attacker)
+	root.add_child(guard_target)
+	await process_frame
+	if not _check(guard_target.activate_guard(), "manual guard did not activate"): return
+	guard_target.apply_game_damage(50.0, guard_attacker)
+	if not _check(guard_target.current_health > 160.0, "front-facing guard did not reduce damage"): return
+
+	# Dodge has a short defensive window and consumes stamina.
+	var dodge_actor = Actor.new()
+	dodge_actor.setup(Catalog.get_character(4), 0, Rules.Mode.SOLO, true, false)
+	dodge_actor.position = Vector3(2020.0, 0.0, 0.0)
+	var dodge_attacker = Actor.new()
+	dodge_attacker.setup(Catalog.get_character(5), 1, Rules.Mode.SOLO, false, false)
+	dodge_attacker.position = Vector3(2020.0, 0.0, -3.0)
+	root.add_child(dodge_actor)
+	root.add_child(dodge_attacker)
+	await process_frame
+	dodge_actor.set_mobile_input(Vector2(0.0, -1.0))
+	var health_before_dodge := dodge_actor.current_health
+	if not _check(dodge_actor.perform_dodge() and dodge_actor.is_dodging, "dodge dash failed to activate"): return
+	dodge_actor.apply_game_damage(70.0, dodge_attacker)
+	if not _check(is_equal_approx(dodge_actor.current_health, health_before_dodge), "dodge invulnerability window did not prevent the test hit"): return
+	if not _check(dodge_actor.stamina < 100.0, "dodge did not consume stamina"): return
+	for combat_actor in [combo_user, combo_target, guard_attacker, guard_target, dodge_actor, dodge_attacker]:
+		combat_actor.queue_free()
 	await process_frame
 
 	var bike = VehicleScript.new()
@@ -197,7 +251,9 @@ func _initialize() -> void:
 	if not _check((participants[0] as PlayerActor).inventory.has("medical-kit"), "assertion at smoke_test.gd:100"): return
 	var hud = game_scene.get("hud")
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
+	if not _check(hud.has_signal("dodge_pressed") and hud.has_signal("guard_pressed"), "mobile combat buttons are not connected"): return
 	if not _check(is_instance_valid(hud.get("_minimap")), "assertion at smoke_test.gd:103"): return
+	if not _check(game_scene.get("_world_environment") != null and game_scene.get("_sky_material") != null, "dynamic world lighting cycle is not initialized"): return
 	if not _check(hud.has_character_preview(), "Blender hero preview not displayed in lobby"): return
 	if not _check(ResourceLoader.exists("res://assets/characters/portraits/bima.png"), "matching Blender-rendered character portrait missing"): return
 	var portrait: TextureRect = hud.get("_character_portrait")
@@ -227,5 +283,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.07 smoke tests passed: 12 Blender-rigged heroes with rendered portraits and 19 animation clips including swimming/death, smooth movement, enterable furnished homes, animated hinged doors, river/ocean swim volumes, 119 imported world models, seven PBR surface sets, 21 imported city buildings, 2,800 reactive grass instances, landscape interaction HUD, motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
+	print("PERANG SARUNG V1.08 smoke tests passed: 12 Blender-rigged heroes with portraits and 22 animation clips, 3-stage sarong combos, directional guarding, dodge dash and i-frames, tactical bot strafing/defense, shoulder camera, day-night lighting, swimming, enterable furnished homes, animated doors, CC0 PBR world, Android touch controls, offline Solo/Duo/Squad and 50-player bot fill.")
 	quit()
