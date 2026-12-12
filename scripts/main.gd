@@ -25,6 +25,12 @@ var selected_loadout_id: String = "medical-kit"
 var settings_data: Dictionary = {}
 var camera_sensitivity: float = 0.004
 var sunlight: DirectionalLight3D
+var _world_environment: Environment
+var _sky_material: PanoramaSkyMaterial
+var _world_clock_seconds: float = 140.0
+var _world_cycle_seconds: float = 600.0
+var _world_update_timer: float = 0.0
+var _world_daylight: float = 0.45
 var game_audio: ProceduralAudio
 var camera: Camera3D
 var camera_yaw: float = 0.0
@@ -67,6 +73,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_world_cycle(delta)
 	_update_grass_reaction()
 	if not match_started or match_finished:
 		return
@@ -96,6 +103,8 @@ func _build_environment() -> void:
 	environment.fog_light_color = Color(0.62, 0.75, 0.79)
 	environment.fog_density = 0.0008
 	world.environment = environment
+	_world_environment = environment
+	_sky_material = sky_material
 	add_child(world)
 	sunlight = DirectionalLight3D.new()
 	sunlight.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
@@ -894,6 +903,8 @@ func _build_hud() -> void:
 	hud.item_pressed.connect(_on_use_item)
 	hud.vehicle_pressed.connect(_on_vehicle)
 	hud.interact_pressed.connect(_on_interact)
+	hud.dodge_pressed.connect(_on_dodge)
+	hud.guard_pressed.connect(_on_guard)
 	hud.jump_pressed.connect(_on_jump)
 	hud.sprint_changed.connect(_on_sprint_changed)
 
@@ -1073,22 +1084,40 @@ func _update_camera(delta: float) -> void:
 				camera_target_actor = actor
 				break
 	var sprinting := local_player.is_sprinting
-	var offset := Vector3(0, 5.0 + camera_pitch * 4.1, 9.35 if sprinting else 8.9).rotated(Vector3.UP, camera_yaw)
-	var focus_position := camera_target_actor.global_position + Vector3(0.0, 1.28, 0.0)
+	var dodging := local_player.is_dodging
+	# Slight right-shoulder framing gives the player more view of the route ahead.
+	var offset := Vector3(1.18, 4.55 + camera_pitch * 3.6, 8.1 if not sprinting else 8.8).rotated(Vector3.UP, camera_yaw)
+	var focus_position := camera_target_actor.global_position + Vector3(0.0, 1.34, 0.0)
 	var target_position := camera_target_actor.global_position + offset
 	var ray := PhysicsRayQueryParameters3D.create(focus_position, target_position)
 	ray.exclude = [camera_target_actor.get_rid()]
 	var camera_hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not camera_hit.is_empty():
-		target_position = camera_hit["position"] + camera_hit["normal"] * 0.28
-	camera.global_position = camera.global_position.lerp(target_position, minf(1.0, delta * (7.2 if sprinting else 5.8)))
-	camera.fov = lerpf(camera.fov, 77.0 if sprinting else 71.0, delta * 4.5)
+		target_position = camera_hit["position"] + camera_hit["normal"] * 0.32
+	var camera_blend := 1.0 - exp(-delta * (9.0 if dodging else (7.0 if sprinting else 5.8)))
+	camera.global_position = camera.global_position.lerp(target_position, camera_blend)
+	var target_fov := 83.0 if dodging else (80.0 if sprinting else 74.0)
+	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-delta * 5.0))
 	camera.look_at(focus_position, Vector3.UP)
 
 
 func _on_action() -> void:
 	if is_instance_valid(local_player):
 		local_player.perform_action()
+
+
+func _on_dodge() -> void:
+	if not is_instance_valid(local_player):
+		return
+	if not local_player.perform_dodge():
+		hud.show_message("Menghindar belum siap atau stamina kurang")
+
+
+func _on_guard() -> void:
+	if not is_instance_valid(local_player):
+		return
+	if not local_player.activate_guard():
+		hud.show_message("Tangkisan perlu stamina dan tidak bisa saat berenang")
 
 
 func _on_skill() -> void:
@@ -1243,6 +1272,34 @@ func _finish_match(won: bool, placement: int) -> void:
 	hud.show_results(result)
 
 
+func _update_world_cycle(delta: float) -> void:
+	_world_clock_seconds = fposmod(_world_clock_seconds + delta, _world_cycle_seconds)
+	_world_update_timer -= delta
+	if _world_update_timer > 0.0:
+		return
+	_world_update_timer = 0.20
+	var cycle_phase := _world_clock_seconds / _world_cycle_seconds
+	var daylight := clampf(0.5 + 0.5 * sin(cycle_phase * TAU - PI * 0.5), 0.0, 1.0)
+	_world_daylight = smoothstep(0.04, 0.96, daylight)
+	if is_instance_valid(sunlight):
+		sunlight.rotation_degrees = Vector3(lerpf(5.0, -52.0, _world_daylight), -160.0 + cycle_phase * 360.0, 0.0)
+		sunlight.light_color = Color(0.42, 0.52, 0.82).lerp(Color(1.0, 0.91, 0.78), _world_daylight)
+		sunlight.light_energy = lerpf(0.16, 1.28, _world_daylight)
+	if _world_environment != null:
+		_world_environment.ambient_light_energy = lerpf(0.22, 0.96, _world_daylight)
+		_world_environment.fog_light_color = Color(0.10, 0.16, 0.31).lerp(Color(0.62, 0.75, 0.79), _world_daylight)
+	if _sky_material != null:
+		_sky_material.energy_multiplier = lerpf(0.18, 1.0, _world_daylight)
+
+
+func _world_phase_name() -> String:
+	if _world_daylight < 0.22:
+		return "MALAM"
+	if _world_daylight < 0.48:
+		return "SENJA / FAJAR"
+	return "SIANG"
+
+
 func _update_status() -> void:
 	if not is_instance_valid(hud):
 		return
@@ -1253,9 +1310,9 @@ func _update_status() -> void:
 		return
 	var timer_text := "%02d:%02d" % [int(match_time) / 60, int(match_time) % 60]
 	hud.set_status(
-		"%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s" % [
+		"%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s  •  %s" % [
 			"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count, match_target_size,
-			local_player.get_status_text(), kills, timer_text
+			local_player.get_status_text(), kills, timer_text, _world_phase_name()
 		]
 	)
 	hud.set_stamina(local_player.stamina)
