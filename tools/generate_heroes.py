@@ -158,7 +158,10 @@ def animations(rig):
     "Hit":[(1,{}),(3,{"spine":(.10,0,.26),"chest":(.05,0,.18),"upper_arm.L":(-.2,0,-.15),"upper_arm.R":(-.2,0,.15)}),(8,{})],
     "Blink":[(1,{}),(3,{"eyelid.L":(1.0,0,0),"eyelid.R":(1.0,0,0)}),(6,{})],
     "Talk":[(1,{}),(6,{"jaw":(.20,0,0),"head":(-.025,0,0)}),(10,{}),(14,{"jaw":(.17,0,0)}),(18,{})],
-    "Knockdown":[(1,{}),(8,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)}),(20,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)})]}
+    "Knockdown":[(1,{}),(8,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)}),(20,{"hips":(0,0,.42),"spine":(0,0,.55),"chest":(0,0,.18),"head":(.15,0,0),"upper_arm.L":(-.55,0,-.25),"upper_arm.R":(-.55,0,.25),"thigh.L":(.2,0,0),"thigh.R":(.2,0,0)})],
+    "Death":[(1,{}),(7,{"hips":(0,0,.55),"spine":(.18,0,.65),"chest":(.08,0,.35),"head":(.22,0,0),"upper_arm.L":(-.9,0,-.35),"upper_arm.R":(-.75,0,.55),"thigh.L":(.25,0,0),"thigh.R":(-.35,0,0)}),(18,{"hips":(0,0,1.05),"spine":(.24,0,1.25),"chest":(.16,0,.72),"head":(.18,0,.15),"upper_arm.L":(-1.05,0,-.55),"upper_arm.R":(-.9,0,.7),"forearm.L":(-.28,0,0),"forearm.R":(-.24,0,0),"thigh.L":(.48,0,0),"thigh.R":(-.28,0,0),"shin.L":(.55,0,0),"shin.R":(.24,0,0)}),(36,{"hips":(0,0,1.05),"spine":(.24,0,1.25),"chest":(.16,0,.72),"head":(.18,0,.15),"upper_arm.L":(-1.05,0,-.55),"upper_arm.R":(-.9,0,.7),"forearm.L":(-.28,0,0),"forearm.R":(-.24,0,0),"thigh.L":(.48,0,0),"thigh.R":(-.28,0,0),"shin.L":(.55,0,0),"shin.R":(.24,0,0)})],
+    "SwimIdle":[(1,{"spine":(.16,0,0),"upper_arm.L":(-.70,0,-.12),"upper_arm.R":(-.70,0,.12),"thigh.L":(-.14,0,0),"thigh.R":(-.14,0,0)}),(12,{"spine":(.12,0,0),"upper_arm.L":(-.35,0,-.25),"upper_arm.R":(-.35,0,.25),"thigh.L":(.14,0,0),"thigh.R":(.14,0,0)}),(24,{"spine":(.16,0,0),"upper_arm.L":(-.70,0,-.12),"upper_arm.R":(-.70,0,.12),"thigh.L":(-.14,0,0),"thigh.R":(-.14,0,0)})],
+    "Swim":[(1,{"spine":(.20,0,0),"upper_arm.L":(-1.12,0,-.25),"upper_arm.R":(-.18,0,.20),"thigh.L":(.28,0,0),"thigh.R":(-.28,0,0),"shin.L":(.25,0,0)}),(7,{"spine":(.20,0,0),"upper_arm.L":(-.18,0,-.20),"upper_arm.R":(-1.12,0,.25),"thigh.L":(-.28,0,0),"thigh.R":(.28,0,0),"shin.R":(.25,0,0)}),(13,{"spine":(.20,0,0),"upper_arm.L":(-1.12,0,-.25),"upper_arm.R":(-.18,0,.20),"thigh.L":(.28,0,0),"thigh.R":(-.28,0,0),"shin.L":(.25,0,0)})]}
     rig.animation_data_create()
     for clip,keys in clips.items():
         action=bpy.data.actions.new(clip); rig.animation_data.action=action
@@ -274,6 +277,30 @@ def preview():
     cam=bpy.context.object; cam.name="Preview_Camera"; bpy.context.scene.camera=cam
     bpy.ops.object.light_add(type="AREA",location=(1.5,-3.8,4.2))
     light=bpy.context.object; light.name="Preview_Key_Light"; light.data.energy=480; light.data.shape="DISK"; light.data.size=4
+def render_portrait(path):
+    os.makedirs(os.path.dirname(path),exist_ok=True)
+    scene=bpy.context.scene
+    camera=scene.camera
+    if camera is None: raise RuntimeError("Portrait camera was not created")
+    camera.location=(3.0,-7.6,2.75)
+    target=Vector((0.0,0.0,1.20))
+    camera.rotation_euler=(target-Vector(camera.location)).to_track_quat("-Z","Y").to_euler()
+    camera.data.lens=58
+    engines={item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+    scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    scene.render.resolution_x=512
+    scene.render.resolution_y=512
+    scene.render.resolution_percentage=100
+    scene.render.image_settings.file_format="PNG"
+    scene.render.image_settings.color_mode="RGBA"
+    scene.render.film_transparent=False
+    scene.view_settings.view_transform="AgX" if "AgX" in {item.name for item in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items} else "Standard"
+    scene.render.filepath=path
+    bpy.ops.render.render(write_still=True)
+    if not os.path.isfile(path) or os.path.getsize(path)<5000:
+        raise RuntimeError("Character portrait was not rendered: "+path)
+
+
 def export_glb(path,rig,body):
     bpy.ops.object.select_all(action="DESELECT"); rig.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active=rig
     bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=64
@@ -293,12 +320,14 @@ def generate(out_dir):
                 if item.users==0: datablocks.remove(item)
         MATERIALS.clear()
         rig,body=build_hero(hero); preview()
+        portrait=os.path.join(out_dir,"portraits",hero[0]+".png")
+        render_portrait(portrait)
         bpy.ops.object.select_all(action="DESELECT")
         blend=os.path.join(src,hero[0]+".blend"); bpy.ops.wm.save_as_mainfile(filepath=blend,compress=True)
         glb=os.path.join(out_dir,hero[0]+".glb"); export_glb(glb,rig,body)
         if not os.path.isfile(glb) or os.path.getsize(glb)<20000: raise RuntimeError("Invalid generated GLB: "+glb)
         records.append((hero[0],os.path.getsize(glb),os.path.getsize(blend)))
-        print("GENERATED",hero[0],"GLB",records[-1][1],"BLEND",records[-1][2])
+        print("GENERATED",hero[0],"GLB",records[-1][1],"BLEND",records[-1][2],"PORTRAIT",os.path.getsize(portrait))
     source_zip=os.path.join(out_dir,"PERANG_SARUNG_BLENDER_SOURCES.zip")
     with zipfile.ZipFile(source_zip,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=8) as archive:
         for hid,gs,bs in records:
@@ -308,7 +337,8 @@ def generate(out_dir):
     shutil.rmtree(src)
     with open(os.path.join(out_dir,"manifest.txt"),"w",encoding="utf-8") as f:
         f.write("PERANG SARUNG - Blender rigged hero assets\\n")
-        f.write("12 Godot-ready GLB models with armatures and animation clips.\\n")
+        f.write("12 Godot-ready GLB models with armatures and locomotion, swim and death clips.\\n")
+        f.write("Matching 512x512 rendered portraits are in portraits/.\\n")
         f.write("Editable Blender sources: PERANG_SARUNG_BLENDER_SOURCES.zip\\n")
         for hid,gs,bs in records: f.write(f"{hid}.glb\\t{gs}\\t{hid}.blend in source ZIP\\t{bs}\\n")
     print("BLENDER_SOURCE_PACKAGE",source_zip,os.path.getsize(source_zip))
