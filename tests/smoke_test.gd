@@ -42,9 +42,10 @@ func _initialize() -> void:
 		hero_visual.build(hero_profile)
 		await process_frame
 		if not _check(hero_visual.has_blender_model(), "missing imported Blender model: " + str(hero_profile.get("id"))): return
-		if not _check(hero_visual.get_skeleton_bone_count() >= 23, "incomplete armature: " + str(hero_profile.get("id"))): return
+		if not _check(hero_visual.get_skeleton_bone_count() >= 24, "incomplete sarong cloth armature: " + str(hero_profile.get("id"))): return
+		if not _check(hero_visual.has_animated_sarong_cloth(), "missing animated sarong tail bone: " + str(hero_profile.get("id"))): return
 		var clips := hero_visual.get_model_animation_names()
-		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Death", "SwimIdle", "Swim", "SarungCombo2", "SarungCombo3", "Dodge", "Blink", "Talk"]:
+		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Death", "SwimIdle", "Swim", "SarungCombo2", "SarungCombo3", "Dodge", "Guard", "Blink", "Talk"]:
 			var clip_found := false
 			for clip_name in clips:
 				if str(clip_name).to_lower().ends_with(str(expected_clip).to_lower()):
@@ -125,6 +126,7 @@ func _initialize() -> void:
 	root.add_child(guard_target)
 	await process_frame
 	if not _check(guard_target.activate_guard(), "manual guard did not activate"): return
+	if not _check(guard_target.is_guarding, "guard animation state was not exposed to the character rig"): return
 	guard_target.apply_game_damage(50.0, guard_attacker)
 	if not _check(guard_target.current_health > 160.0, "front-facing guard did not reduce damage"): return
 

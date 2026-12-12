@@ -95,6 +95,38 @@ def cone(n,loc,r1,r2,depth,bone,m,vertices=48):
 def ring(n,loc,major,minor,bone,m):
     bpy.ops.mesh.primitive_torus_add(major_segments=40,minor_segments=8,major_radius=major,minor_radius=minor,location=loc)
     o=bpy.context.object; o.name=n; return finish(o,bone,m)
+def cloth_panel(name,bone,material,x_center=.20,y_front=-.365,z_top=1.22,z_bottom=.66,width_top=.19,width_bottom=.34,rows=16,cols=10):
+    verts=[]; faces=[]
+    for row in range(rows+1):
+        t=row/rows
+        width=width_top+(width_bottom-width_top)*t
+        for col in range(cols+1):
+            u=col/cols
+            wave=math.sin(u*math.tau*4.0+t*1.35)*(.009+.006*t)
+            x=x_center+(u-.5)*width+math.sin(t*math.pi)*.012
+            y=y_front-wave-.018*math.sin(t*math.pi)
+            z=z_top+(z_bottom-z_top)*t+.009*math.cos(u*math.tau*4.0)*t
+            verts.append((x,y,z))
+    for row in range(rows):
+        for col in range(cols):
+            a=row*(cols+1)+col
+            b=a+1
+            c=a+(cols+1)+1
+            d=a+(cols+1)
+            faces.append((a,b,c,d))
+    mesh=bpy.data.meshes.new(name+"_Mesh")
+    mesh.from_pydata(verts,[],faces); mesh.update()
+    obj=bpy.data.objects.new(name,mesh); COLLECTION.objects.link(obj)
+    solid=obj.modifiers.new("Woven_Fabric_Thickness","SOLIDIFY")
+    solid.thickness=.014; solid.offset=-.25
+    bevel=obj.modifiers.new("Soft_Fabric_Edges","BEVEL")
+    bevel.width=.004; bevel.segments=2
+    bpy.context.view_layer.objects.active=obj; obj.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=solid.name)
+    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    obj.select_set(False)
+    return finish(obj,bone,material,True)
+
 def new_collection(hero_id):
     global COLLECTION,PARTS
     COLLECTION=bpy.data.collections.new("HERO_"+hero_id.upper()); bpy.context.scene.collection.children.link(COLLECTION); PARTS=[]
@@ -102,6 +134,7 @@ def make_rig(hero_id):
     data=bpy.data.armatures.new("RigData_"+hero_id); rig=bpy.data.objects.new("Rig_"+hero_id,data); COLLECTION.objects.link(rig)
     bpy.context.view_layer.objects.active=rig; rig.select_set(True); bpy.ops.object.mode_set(mode="EDIT")
     spec={"root":((0,0,.04),(0,0,.55),None),"hips":((0,0,.88),(0,0,1.18),"root"),
+          "sarong_tail":((.20,-.315,1.22),(.22,-.32,.82),"hips"),
           "spine":((0,0,1.08),(0,0,1.58),"hips"),"chest":((0,0,1.48),(0,0,1.82),"spine"),
           "neck":((0,0,1.80),(0,0,1.98),"chest"),"head":((0,0,1.94),(0,0,2.32),"neck"),
           "jaw":((0,-.12,2.04),(0,-.18,2.12),"head"),
@@ -156,6 +189,7 @@ def animations(rig):
     "SarungCombo2":[(1,{}),(5,{"upper_arm.L":(.58,0,.18),"forearm.L":(-.42,0,0),"spine":(0,0,.16),"hips":(0,0,.12)}),(9,{"upper_arm.L":(1.52,0,.22),"forearm.L":(-.78,0,-.08),"chest":(0,0,.15),"hips":(0,0,.18)}),(14,{"upper_arm.L":(-.28,0,-.05),"forearm.L":(.12,0,0),"spine":(0,0,-.05)}),(20,{})],
     "SarungCombo3":[(1,{}),(4,{"upper_arm.R":(-.92,0,-.30),"upper_arm.L":(-.72,0,.24),"spine":(.06,0,-.18),"hips":(0,0,-.16)}),(8,{"upper_arm.R":(1.82,0,-.35),"forearm.R":(-.95,0,.12),"upper_arm.L":(-.48,0,.18),"chest":(-.08,0,-.22),"hips":(0,0,-.20)}),(13,{"upper_arm.R":(-.45,0,.05),"forearm.R":(.18,0,0),"spine":(0,0,.08),"hips":(0,0,.06)}),(19,{})],
     "Dodge":[(1,{"hips":(.05,0,.18),"spine":(.18,0,.28),"chest":(.10,0,.12),"upper_arm.L":(-.62,0,-.30),"upper_arm.R":(-.62,0,.30),"thigh.L":(-.55,0,0),"thigh.R":(-.42,0,0)}),(5,{"hips":(.05,0,.28),"spine":(.22,0,.42),"chest":(.15,0,.18),"upper_arm.L":(-.85,0,-.45),"upper_arm.R":(-.82,0,.45),"thigh.L":(-.72,0,0),"thigh.R":(-.62,0,0),"shin.L":(.65,0,0),"shin.R":(.52,0,0)}),(11,{"hips":(0,0,.12),"spine":(.10,0,.20),"chest":(.05,0,.10),"upper_arm.L":(-.42,0,-.20),"upper_arm.R":(-.42,0,.20),"thigh.L":(.12,0,0),"thigh.R":(-.12,0,0)}),(18,{})],
+    "Guard":[(1,{"upper_arm.L":(-.78,0,-.36),"upper_arm.R":(-.78,0,.36),"forearm.L":(-.42,0,0),"forearm.R":(-.42,0,0),"spine":(-.07,0,0),"chest":(-.04,0,0)}),(8,{"upper_arm.L":(-.92,0,-.42),"upper_arm.R":(-.92,0,.42),"forearm.L":(-.54,0,0),"forearm.R":(-.54,0,0),"spine":(-.09,0,0),"chest":(-.05,0,0)}),(16,{"upper_arm.L":(-.78,0,-.36),"upper_arm.R":(-.78,0,.36),"forearm.L":(-.42,0,0),"forearm.R":(-.42,0,0),"spine":(-.07,0,0),"chest":(-.04,0,0)}),(24,{"upper_arm.L":(-.78,0,-.36),"upper_arm.R":(-.78,0,.36),"forearm.L":(-.42,0,0),"forearm.R":(-.42,0,0),"spine":(-.07,0,0),"chest":(-.04,0,0)})],
     "Skill":[(1,{}),(8,{"upper_arm.L":(-.85,0,-.25),"upper_arm.R":(-.85,0,.25),"forearm.L":(-.25,0,0),"forearm.R":(-.25,0,0)}),(18,{"upper_arm.L":(-1.25,0,-.35),"upper_arm.R":(-1.25,0,.35),"forearm.L":(-.45,0,0),"forearm.R":(-.45,0,0),"chest":(-.08,0,0)}),(26,{})],
     "Ultimate":[(1,{}),(8,{"upper_arm.L":(-.95,0,-.4),"upper_arm.R":(-.95,0,.4),"spine":(-.08,0,0)}),(17,{"upper_arm.L":(-1.65,0,-.55),"upper_arm.R":(-1.65,0,.55),"forearm.L":(-.35,0,0),"forearm.R":(-.35,0,0),"head":(-.12,0,0)}),(26,{"upper_arm.L":(-1.25,0,-.45),"upper_arm.R":(-1.25,0,.45)}),(36,{})],
     "Hit":[(1,{}),(3,{"spine":(.10,0,.26),"chest":(.05,0,.18),"upper_arm.L":(-.2,0,-.15),"upper_arm.R":(-.2,0,.15)}),(8,{})],
@@ -165,6 +199,17 @@ def animations(rig):
     "Death":[(1,{}),(7,{"hips":(0,0,.55),"spine":(.18,0,.65),"chest":(.08,0,.35),"head":(.22,0,0),"upper_arm.L":(-.9,0,-.35),"upper_arm.R":(-.75,0,.55),"thigh.L":(.25,0,0),"thigh.R":(-.35,0,0)}),(18,{"hips":(0,0,1.05),"spine":(.24,0,1.25),"chest":(.16,0,.72),"head":(.18,0,.15),"upper_arm.L":(-1.05,0,-.55),"upper_arm.R":(-.9,0,.7),"forearm.L":(-.28,0,0),"forearm.R":(-.24,0,0),"thigh.L":(.48,0,0),"thigh.R":(-.28,0,0),"shin.L":(.55,0,0),"shin.R":(.24,0,0)}),(36,{"hips":(0,0,1.05),"spine":(.24,0,1.25),"chest":(.16,0,.72),"head":(.18,0,.15),"upper_arm.L":(-1.05,0,-.55),"upper_arm.R":(-.9,0,.7),"forearm.L":(-.28,0,0),"forearm.R":(-.24,0,0),"thigh.L":(.48,0,0),"thigh.R":(-.28,0,0),"shin.L":(.55,0,0),"shin.R":(.24,0,0)})],
     "SwimIdle":[(1,{"spine":(.16,0,0),"upper_arm.L":(-.70,0,-.12),"upper_arm.R":(-.70,0,.12),"thigh.L":(-.14,0,0),"thigh.R":(-.14,0,0)}),(12,{"spine":(.12,0,0),"upper_arm.L":(-.35,0,-.25),"upper_arm.R":(-.35,0,.25),"thigh.L":(.14,0,0),"thigh.R":(.14,0,0)}),(24,{"spine":(.16,0,0),"upper_arm.L":(-.70,0,-.12),"upper_arm.R":(-.70,0,.12),"thigh.L":(-.14,0,0),"thigh.R":(-.14,0,0)})],
     "Swim":[(1,{"spine":(.20,0,0),"upper_arm.L":(-1.12,0,-.25),"upper_arm.R":(-.18,0,.20),"thigh.L":(.28,0,0),"thigh.R":(-.28,0,0),"shin.L":(.25,0,0)}),(7,{"spine":(.20,0,0),"upper_arm.L":(-.18,0,-.20),"upper_arm.R":(-1.12,0,.25),"thigh.L":(-.28,0,0),"thigh.R":(.28,0,0),"shin.R":(.25,0,0)}),(13,{"spine":(.20,0,0),"upper_arm.L":(-1.12,0,-.25),"upper_arm.R":(-.18,0,.20),"thigh.L":(.28,0,0),"thigh.R":(-.28,0,0),"shin.L":(.25,0,0)})]}
+    cloth_amplitudes={"Walk":.055,"Run":.11,"Sprint":.15,"Jump":.09,"Fall":.10,"Land":.12,"Revive":.035,"Victory":.07,"SarungAction":.13,"SarungCombo2":.14,"SarungCombo3":.17,"Dodge":.19,"Guard":.035,"Skill":.09,"Ultimate":.12,"Hit":.10,"Swim":.08}
+    for clip_name,amplitude in cloth_amplitudes.items():
+        if clip_name not in clips: continue
+        keys=clips[clip_name]
+        last_frame=max(frame for frame,_pose in keys)
+        for frame,pose in keys:
+            progress=(frame-1)/max(1,last_frame-1)
+            swing=math.sin(progress*math.tau)
+            flutter=math.sin(progress*math.tau+0.8)
+            pose["sarong_tail"]=(amplitude*swing,amplitude*.22*flutter,amplitude*.72*flutter)
+
     rig.animation_data_create()
     for clip,keys in clips.items():
         action=bpy.data.actions.new(clip); rig.animation_data.action=action
@@ -241,7 +286,16 @@ def build_hero(hero):
     for seam_x in [-.29,.29]:
         box("Sarong_Seam",(seam_x,-.326,.94),(.018,.014,.47),"hips",accent,.006)
     box("Sarong_Knot",(.20,-.31,1.24),(.18,.10,.15),"hips",accent,.035,(0,0,-.25))
-    box("Sarong_Flap",(.23,-.33,1.04),(.13,.055,.36),"hips",sarong,.025,(0,0,-.12))
+    cloth_panel("Sarong_Draped_Front","sarong_tail",sarong,.20,-.366,1.20,.66,.19,.34,18,12)
+    for fold_index in range(5):
+        fold_x=.20+(-.13+fold_index*.065)
+        offset=(fold_index-2)*.003
+        segment("Sarong_Fabric_Fold",(fold_x+offset,-.392,1.13),(fold_x-offset,-.405,.72),.008,"sarong_tail",dark)
+    cloth_panel("Sarong_Embroidered_Hem","sarong_tail",accent,.20,-.407,.705,.665,.335,.348,2,12)
+    for stitch_index in range(13):
+        stitch_u=stitch_index/12.0
+        stitch_x=.20+(.335*(stitch_u-.5))
+        sphere("Sarong_Hem_Stitch",(stitch_x,-.417,.684),(.008,.006,.008),"sarong_tail",dark,segments=8,rings=6)
     for side,s in (("L",-1),("R",1)):
         sphere("Thigh_Trousers",(s*.16,0,.55),(.145,.16,.39),f"thigh.{side}",pants)
         sphere("Knee_Panel",(s*.17,-.13,.55),(.10,.045,.105),f"thigh.{side}",accent)
@@ -344,7 +398,7 @@ def generate(out_dir):
     shutil.rmtree(src)
     with open(os.path.join(out_dir,"manifest.txt"),"w",encoding="utf-8") as f:
         f.write("PERANG SARUNG - Blender rigged hero assets\\n")
-        f.write("12 Godot-ready GLB models with armatures and locomotion, swim and death clips.\\n")
+        f.write("12 Godot-ready GLB models with woven sarong panels, animated cloth tails and Guard, locomotion, swim and match-action clips.\\n")
         f.write("Matching 512x512 rendered portraits are in portraits/.\\n")
         f.write("Editable Blender sources: PERANG_SARUNG_BLENDER_SOURCES.zip\\n")
         for hid,gs,bs in records: f.write(f"{hid}.glb\\t{gs}\\t{hid}.blend in source ZIP\\t{bs}\\n")

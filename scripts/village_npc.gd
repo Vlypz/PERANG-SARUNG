@@ -13,6 +13,7 @@ var is_sprinting: bool = false
 var is_reviving: bool = false
 var is_swimming: bool = false
 var is_dodging: bool = false
+var is_guarding: bool = false
 var combo_step: int = 1
 
 var _home_position: Vector3 = Vector3.ZERO

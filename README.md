@@ -1,9 +1,16 @@
-# PERANG SARUNG — V1.10 Android Debug
+# PERANG SARUNG — V1.11 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
-**App version:** 1.10 · **Build type:** Debug · **Game mode:** Offline bot match
+**App version:** 1.11 · **Build type:** Debug · **Game mode:** Offline bot match
 
 PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale titles are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
+
+## V1.11 — realistic woven sarong and complete character animation
+
+- Reworked the sarong front into a shaped, double-sided draped fabric panel with visible thickness, soft edges, layered folds, embroidered hem and small stitch details.
+- Kept the woven PBR surface and extended the character armature with a dedicated sarong-tail bone. The cloth now has secondary motion during walking, running, sprinting, jumping, landing, dodging and sarong action animations.
+- Added a dedicated looping Guard animation with a readable raised-arm defensive pose. Player and bot character rigs now switch into Guard while the existing guard state is active.
+- The 12 Blender-generated heroes all receive the same cloth geometry and animation set. Smoke tests check the exported cloth bone and Guard clip on every hero.
 
 ## V1.10 — living island residents and daily routines
 
@@ -27,7 +34,7 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 - Added the DODGE control: a directional dash with a short invulnerability window, stamina cost and recovery cooldown.
 - Added the TANGKIS control: a short front-facing guard that reduces incoming damage when the attacker is in front.
 - Bot combat now uses the same combo action system as the player, circles and strafes at engagement range, changes attack rhythm by difficulty and may defend when its health is low.
-- Added dedicated Blender clips for SarungCombo2, SarungCombo3 and Dodge. All 12 heroes now have 22 exported animation clips.
+- Added dedicated Blender clips for SarungCombo2, SarungCombo3 and Dodge. All 12 heroes now have 23 exported animation clips, including the new Guard state.
 - Camera framing moves to a right-shoulder third-person view, with smoother follow response and wider FOV while sprinting or dodging.
 - The island now has a ten-minute day/night lighting cycle that changes sun direction, light warmth, sky intensity, ambient light and fog colour.
 - Added Android touch controls for dodge and directional guard while keeping the existing joystick, sprint, jump, skill, ultimate, inventory and interaction controls.

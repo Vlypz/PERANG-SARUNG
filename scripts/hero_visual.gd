@@ -228,6 +228,10 @@ func get_skeleton_bone_count() -> int:
 	return _skeleton.get_bone_count() if is_instance_valid(_skeleton) else 0
 
 
+func has_animated_sarong_cloth() -> bool:
+	return is_instance_valid(_skeleton) and _skeleton.find_bone("sarong_tail") >= 0
+
+
 func get_model_animation_names() -> PackedStringArray:
 	return _animation_player.get_animation_list() if is_instance_valid(_animation_player) else PackedStringArray()
 
@@ -264,6 +268,7 @@ func _update_imported_animation(
 	reviving: bool,
 	swimming: bool,
 	dodging: bool,
+	guarding: bool,
 	combo_step: int
 ) -> void:
 	var desired := "Idle"
@@ -274,6 +279,8 @@ func _update_imported_animation(
 		desired = "Knockdown"
 	elif dodging:
 		desired = "Dodge"
+	elif guarding:
+		desired = "Guard"
 	elif _victory_timer > 0.0:
 		desired = "Victory"
 	elif swimming:
@@ -436,6 +443,7 @@ func _process(delta: float) -> void:
 	var reviving := false
 	var swimming := false
 	var dodging := false
+	var guarding := false
 	var combo_step := 1
 	if actor is CharacterBody3D:
 		var body := actor as CharacterBody3D
@@ -447,6 +455,7 @@ func _process(delta: float) -> void:
 		reviving = bool(actor.get("is_reviving"))
 		swimming = bool(actor.get("is_swimming"))
 		dodging = bool(actor.get("is_dodging"))
+		guarding = bool(actor.get("is_guarding"))
 		combo_step = int(actor.get("combo_step"))
 		if _was_airborne and grounded:
 			_land_timer = 0.42
@@ -454,7 +463,7 @@ func _process(delta: float) -> void:
 
 	if _uses_blender_model:
 		_phase += delta * lerpf(2.3, 10.5, clampf(planar_speed / 7.2, 0.0, 1.0))
-		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving, swimming, dodging, combo_step)
+		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving, swimming, dodging, guarding, combo_step)
 		_update_ability_ring()
 		return
 
@@ -500,6 +509,12 @@ func _process(delta: float) -> void:
 		_arm_r.rotation.x += attack_blend * 1.85
 		_arm_r.rotation.z -= attack_blend * 0.25
 		_torso.rotation.y = attack_blend * -0.2
+	elif guarding:
+		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, -0.95, delta * 12.0)
+		_arm_r.rotation.x = lerpf(_arm_r.rotation.x, -0.95, delta * 12.0)
+		_arm_l.rotation.z = lerpf(_arm_l.rotation.z, -0.38, delta * 12.0)
+		_arm_r.rotation.z = lerpf(_arm_r.rotation.z, 0.38, delta * 12.0)
+		_torso.rotation.x = lerpf(_torso.rotation.x, -0.08, delta * 10.0)
 	elif _hit_timer > 0.0:
 		_torso.rotation.z = sin(_hit_timer / 0.22 * PI) * 0.18
 
