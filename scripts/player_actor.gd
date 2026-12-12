@@ -479,7 +479,7 @@ func perform_action() -> void:
 
 	var facing := -global_basis.z
 	var selected: PlayerActor
-	var selected_distance := reach_values[combo_index]
+	var selected_distance: float = reach_values[combo_index]
 	var selected_score := INF
 	for node in get_tree().get_nodes_in_group("players"):
 		if not node is PlayerActor or node == self:
@@ -499,7 +499,7 @@ func perform_action() -> void:
 			selected = candidate
 			selected_score = score
 	if selected != null:
-		var damage := damage_values[combo_index]
+		var damage: float = damage_values[combo_index]
 		selected.apply_game_damage(damage, self)
 		var knockback := selected.global_position - global_position
 		knockback.y = 0.0
