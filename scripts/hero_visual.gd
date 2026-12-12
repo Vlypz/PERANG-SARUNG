@@ -246,9 +246,11 @@ func _play_imported_animation(clip_name: String, looped: bool) -> bool:
 		return false
 	var animation := _animation_player.get_animation(resolved)
 	animation.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
-	if _active_animation != resolved or not _animation_player.is_playing():
-		_animation_player.play(resolved, 0.22, 1.0)
+	if _active_animation != resolved:
+		_animation_player.play(resolved, 0.32, 1.0)
 		_active_animation = resolved
+	elif not _animation_player.is_playing() and looped:
+		_animation_player.play(resolved, 0.24, 1.0)
 	return true
 
 
@@ -258,14 +260,19 @@ func _update_imported_animation(
 	grounded: bool,
 	vertical_speed: float,
 	sprinting: bool,
-	reviving: bool
+	reviving: bool,
+	swimming: bool
 ) -> void:
 	var desired := "Idle"
 	var looped := true
-	if life_state >= 1:
+	if life_state >= 2:
+		desired = "Death"
+	elif life_state == 1:
 		desired = "Knockdown"
 	elif _victory_timer > 0.0:
 		desired = "Victory"
+	elif swimming:
+		desired = "Swim" if planar_speed > 0.18 else "SwimIdle"
 	elif reviving:
 		desired = "Revive"
 	elif _ultimate_timer > 0.0:
@@ -291,7 +298,7 @@ func _update_imported_animation(
 			desired = "Walk"
 		else:
 			desired = "Run"
-	if desired in ["SarungAction", "Skill", "Ultimate", "Hit", "Jump", "Land", "Victory"]:
+	if desired in ["SarungAction", "Skill", "Ultimate", "Hit", "Jump", "Land", "Victory", "Knockdown", "Death"]:
 		looped = false
 	if not _play_imported_animation(desired, looped):
 		_drive_imported_rig(planar_speed, life_state)
@@ -381,6 +388,12 @@ func play_hit_reaction() -> void:
 	_hit_timer = 0.35
 
 
+func play_death_animation() -> void:
+	_active_animation = ""
+	if is_instance_valid(_animation_player):
+		_animation_player.stop()
+
+
 func play_talk_animation(duration: float = 1.0) -> void:
 	_talk_timer = maxf(0.2, duration)
 
@@ -415,6 +428,7 @@ func _process(delta: float) -> void:
 	var life_state := 0
 	var sprinting := false
 	var reviving := false
+	var swimming := false
 	if actor is CharacterBody3D:
 		var body := actor as CharacterBody3D
 		planar_speed = Vector2(body.velocity.x, body.velocity.z).length()
@@ -423,13 +437,14 @@ func _process(delta: float) -> void:
 		life_state = int(actor.get("life_state"))
 		sprinting = bool(actor.get("is_sprinting"))
 		reviving = bool(actor.get("is_reviving"))
+		swimming = bool(actor.get("is_swimming"))
 		if _was_airborne and grounded:
 			_land_timer = 0.42
 		_was_airborne = not grounded
 
 	if _uses_blender_model:
 		_phase += delta * lerpf(2.3, 10.5, clampf(planar_speed / 7.2, 0.0, 1.0))
-		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving)
+		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving, swimming)
 		_update_ability_ring()
 		return
 
