@@ -9,6 +9,7 @@ signal ultimate_pressed
 signal revive_pressed
 signal item_pressed
 signal vehicle_pressed
+signal interact_pressed
 signal jump_pressed
 signal sprint_changed(active: bool)
 signal start_match(mode: int, bots: bool, character_index: int, match_size: int, bot_difficulty: int, loadout_id: String)
@@ -25,6 +26,7 @@ var _message_label: Label
 var _stamina_bar: ProgressBar
 var _profile_label: Label
 var _character_info_label: Label
+var _character_portrait: TextureRect
 var _character_preview_world: Node3D
 var _character_preview_hero: HeroVisual
 var _character_preview_viewport: SubViewport
@@ -134,6 +136,7 @@ func _build_hud() -> void:
 	_add_action_button(root, "KENDARAAN", -310, -242, -166, -182, func() -> void: vehicle_pressed.emit())
 	_add_action_button(root, "LOMPAT", -166, -314, -22, -254, func() -> void: jump_pressed.emit())
 	_add_hold_button(root, "SPRINT", -310, -314, -166, -254)
+	_add_action_button(root, "INTERAKSI", -310, -386, -166, -326, func() -> void: interact_pressed.emit())
 
 
 func _apply_modern_theme() -> void:
@@ -276,7 +279,7 @@ func _build_lobby() -> void:
 	stack.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "BATTLE ISLAND • V1.05"
+	subtitle.text = "BATTLE ISLAND • V1.07"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 15)
 	stack.add_child(subtitle)
@@ -304,6 +307,14 @@ func _build_lobby() -> void:
 		_character_select.add_item("%s — %s" % [character["name"], character["role"]])
 	_character_select.item_selected.connect(_on_character_selected)
 	stack.add_child(_character_select)
+
+	_character_portrait = TextureRect.new()
+	_character_portrait.name = "SelectedHeroPortrait"
+	_character_portrait.custom_minimum_size = Vector2(0.0, 176.0)
+	_character_portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_character_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_character_portrait.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+	stack.add_child(_character_portrait)
 
 	_character_info_label = Label.new()
 	_character_info_label.name = "SelectedHeroAbilities"
@@ -631,6 +642,9 @@ func _on_character_selected(index: int) -> void:
 	if not is_instance_valid(_character_info_label):
 		return
 	var hero := CharacterCatalog.get_character(index)
+	if is_instance_valid(_character_portrait):
+		var portrait_path := "res://assets/characters/portraits/%s.png" % str(hero.get("id", "bima"))
+		_character_portrait.texture = load(portrait_path) as Texture2D if ResourceLoader.exists(portrait_path) else null
 	_character_info_label.text = "%s • %s\nSKILL: %s\nULTIMATE: %s" % [
 		str(hero.get("name", "Pahlawan")),
 		str(hero.get("role", "Petarung")),
