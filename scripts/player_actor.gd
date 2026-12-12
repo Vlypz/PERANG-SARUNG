@@ -45,6 +45,18 @@ var ultimate_ready: bool = false
 var vehicle_mode: bool = false
 var active_vehicle: Node3D
 var _action_cooldown: float = 0.0
+var _combo_window: float = 0.0
+var combo_step: int = 0
+var _dodge_timer: float = 0.0
+var _dodge_iframe_timer: float = 0.0
+var _dodge_cooldown: float = 0.0
+var _dodge_direction: Vector3 = Vector3.ZERO
+var _manual_guard_timer: float = 0.0
+var _bot_strafe_timer: float = 0.0
+var _bot_strafe_sign: float = 1.0
+var _bot_defense_timer: float = 0.0
+var is_dodging: bool = false
+var is_guarding: bool = false
 var _bot_action_timer: float = 0.0
 var _ai_retarget_timer: float = 0.0
 var _ai_target: PlayerActor
@@ -132,7 +144,45 @@ func set_swimming(active: bool, surface_height: float) -> void:
 	if is_swimming:
 		is_sprinting = false
 		_sprint_requested = false
+		is_guarding = false
+		_manual_guard_timer = 0.0
 		action_feedback.emit(self, "Berenang")
+
+
+func perform_dodge() -> bool:
+	if life_state != LifeState.ALIVE or vehicle_mode or is_swimming or is_dodging:
+		return false
+	if _dodge_cooldown > 0.0 or stamina < 22.0:
+		return false
+	var dodge_direction := Vector3(mobile_input.x, 0.0, mobile_input.y).rotated(Vector3.UP, camera_yaw)
+	if dodge_direction.length_squared() < 0.02:
+		dodge_direction = -global_basis.z
+	_dodge_direction = dodge_direction.normalized()
+	_dodge_timer = 0.34
+	_dodge_iframe_timer = 0.19
+	_dodge_cooldown = 2.25
+	stamina = maxf(0.0, stamina - 22.0)
+	_stamina_regen_delay = 1.0
+	is_dodging = true
+	is_guarding = false
+	_manual_guard_timer = 0.0
+	is_sprinting = false
+	_sprint_requested = false
+	action_feedback.emit(self, "Menghindar!")
+	stats_changed.emit(self)
+	return true
+
+
+func activate_guard() -> bool:
+	if life_state != LifeState.ALIVE or vehicle_mode or is_swimming or is_dodging or stamina < 5.0:
+		return false
+	stamina = maxf(0.0, stamina - 5.0)
+	_stamina_regen_delay = 0.7
+	_manual_guard_timer = 0.82
+	is_guarding = true
+	action_feedback.emit(self, "Tangkisan aktif")
+	stats_changed.emit(self)
+	return true
 
 
 func perform_jump() -> bool:
@@ -215,11 +265,28 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_action_cooldown = maxf(0.0, _action_cooldown - delta)
+	_combo_window = maxf(0.0, _combo_window - delta)
+	if _combo_window <= 0.0:
+		combo_step = 0
+	_dodge_timer = maxf(0.0, _dodge_timer - delta)
+	_dodge_iframe_timer = maxf(0.0, _dodge_iframe_timer - delta)
+	_dodge_cooldown = maxf(0.0, _dodge_cooldown - delta)
+	_manual_guard_timer = maxf(0.0, _manual_guard_timer - delta)
+	is_dodging = _dodge_timer > 0.0
+	is_guarding = _manual_guard_timer > 0.0
 	skill_cooldown = maxf(0.0, skill_cooldown - delta)
 	_speed_boost_timer = maxf(0.0, _speed_boost_timer - delta)
 	_guard_timer = maxf(0.0, _guard_timer - delta)
 	if _guard_timer <= 0.0:
 		_guard_bonus = 0.0
+
+	if is_dodging:
+		var dash_factor := 0.74 + 0.26 * clampf(_dodge_timer / 0.34, 0.0, 1.0)
+		velocity.x = _dodge_direction.x * 10.8 * dash_factor
+		velocity.z = _dodge_direction.z * 10.8 * dash_factor
+		_apply_gravity(delta)
+		move_and_slide()
+		return
 
 	var movement := Vector2.ZERO
 	if is_local_player:
@@ -304,29 +371,46 @@ func _bot_update(delta: float) -> void:
 	_ai_retarget_timer -= delta
 	if _ai_retarget_timer <= 0.0 or not is_instance_valid(_ai_target) or _ai_target.life_state == LifeState.ELIMINATED:
 		_ai_target = _find_nearest_enemy()
-		_ai_retarget_timer = randf_range(0.55, 1.05)
+		_ai_retarget_timer = randf_range(0.45, 0.85)
 
 	var direction := Vector3.ZERO
 	if is_instance_valid(_ai_target):
 		var offset: Vector3 = _ai_target.global_position - global_position
 		offset.y = 0.0
 		var distance := offset.length()
-		var reach: float = [3.2, 3.0, 3.8][clampi(bot_difficulty, 0, 2)]
-		_sprint_requested = distance > 22.0 and stamina > 12.0
+		var reach: float = [3.25, 3.45, 3.7][clampi(bot_difficulty, 0, 2)]
+		_sprint_requested = distance > 18.0 and stamina > 12.0
 		is_sprinting = _sprint_requested and life_state == LifeState.ALIVE
-		if distance > reach:
-			direction = offset.normalized()
+
+		_bot_defense_timer = maxf(0.0, _bot_defense_timer - delta)
+		if bot_difficulty >= 1 and distance < 5.0 and current_health < MAX_HEALTH * 0.48 and _bot_defense_timer <= 0.0:
+			_bot_defense_timer = randf_range(1.7, 2.4)
+			if randf() < 0.42:
+				if perform_dodge():
+					return
+			elif activate_guard():
+				direction = offset.normalized() * 0.08
+		var toward := offset.normalized() if distance > 0.01 else Vector3.ZERO
+		var side := Vector3(-toward.z, 0.0, toward.x)
+		if distance > 8.0:
+			direction = toward
+		elif distance > reach:
+			_bot_strafe_timer -= delta
+			if _bot_strafe_timer <= 0.0:
+				_bot_strafe_sign *= -1.0
+				_bot_strafe_timer = randf_range(1.2, 2.1)
+			direction = (toward + side * _bot_strafe_sign * 0.28).normalized()
 		else:
+			_bot_strafe_timer -= delta
+			if _bot_strafe_timer <= 0.0:
+				_bot_strafe_sign *= -1.0
+				_bot_strafe_timer = randf_range(0.9, 1.7)
+			direction = toward * 0.10 + side * _bot_strafe_sign * 0.08
 			_bot_action_timer -= delta
 			if _bot_action_timer <= 0.0:
-				var damage_ranges := [Vector2(7.0, 10.0), Vector2(9.0, 14.0), Vector2(12.0, 17.0)]
-				var cooldowns := [2.9, 2.15, 1.55]
-				var damage_range: Vector2 = damage_ranges[clampi(bot_difficulty, 0, 2)]
-				_ai_target.apply_game_damage(randf_range(damage_range.x, damage_range.y), self)
-				if is_instance_valid(_visual):
-					_visual.play_action_animation()
-				ultimate_charge = minf(100.0, ultimate_charge + 5.0)
-				_bot_action_timer = randf_range(cooldowns[bot_difficulty] * 0.85, cooldowns[bot_difficulty] * 1.15)
+				perform_action()
+				var attack_intervals := [1.02, 0.82, 0.66]
+				_bot_action_timer = randf_range(attack_intervals[bot_difficulty] * 0.86, attack_intervals[bot_difficulty] * 1.14)
 	else:
 		_sprint_requested = false
 		_roam_timer -= delta
@@ -371,29 +455,71 @@ func _find_nearest_enemy() -> PlayerActor:
 
 
 func perform_action() -> void:
-	if life_state != LifeState.ALIVE or _action_cooldown > 0.0:
+	if life_state != LifeState.ALIVE or vehicle_mode or is_swimming or is_dodging or _action_cooldown > 0.0:
 		return
-	_action_cooldown = 0.82
+	if stamina < 7.0:
+		action_feedback.emit(self, "Stamina belum cukup untuk menyerang")
+		return
+	if _combo_window <= 0.0:
+		combo_step = 0
+	combo_step = (combo_step % 3) + 1
+	_combo_window = 1.0
+	var damage_values := [30.0, 42.0, 58.0]
+	var reach_values := [3.25, 3.4, 3.7]
+	var cooldown_values := [0.40, 0.47, 0.66]
+	var stamina_costs := [7.0, 8.0, 11.0]
+	var combo_index := combo_step - 1
+	_action_cooldown = cooldown_values[combo_index]
+	stamina = maxf(0.0, stamina - stamina_costs[combo_index])
+	_stamina_regen_delay = 0.72
+	_manual_guard_timer = 0.0
+	is_guarding = false
 	if is_instance_valid(_visual):
-		_visual.play_action_animation()
+		_visual.play_action_animation(combo_step)
+
+	var facing := -global_basis.z
 	var selected: PlayerActor
-	var selected_distance := 3.2
+	var selected_distance := reach_values[combo_index]
+	var selected_score := INF
 	for node in get_tree().get_nodes_in_group("players"):
 		if not node is PlayerActor or node == self:
 			continue
 		var candidate := node as PlayerActor
 		if candidate.team_id == team_id or candidate.life_state == LifeState.ELIMINATED:
 			continue
-		var distance := global_position.distance_to(candidate.global_position)
-		if distance < selected_distance:
+		var offset := candidate.global_position - global_position
+		var distance := offset.length()
+		if distance > selected_distance or distance < 0.01 or absf(offset.y) > 1.8:
+			continue
+		var direction := Vector3(offset.x, 0.0, offset.z).normalized()
+		if facing.dot(direction) < 0.24:
+			continue
+		var score := distance - facing.dot(direction) * 0.35
+		if score < selected_score:
 			selected = candidate
-			selected_distance = distance
+			selected_score = score
 	if selected != null:
-		selected.apply_game_damage(38.0, self)
-		ultimate_charge = minf(100.0, ultimate_charge + 18.0)
-		action_feedback.emit(self, "Aksi sarung mengenai " + selected.actor_name)
+		var damage := damage_values[combo_index]
+		selected.apply_game_damage(damage, self)
+		var knockback := selected.global_position - global_position
+		knockback.y = 0.0
+		if knockback.length_squared() > 0.01:
+			selected.apply_knockback(knockback.normalized(), 2.2 + combo_step * 0.9, 1.0 if combo_step == 3 else 0.0)
+		ultimate_charge = minf(100.0, ultimate_charge + 12.0 + combo_step * 3.0)
+		action_feedback.emit(self, "Kombo %d mengenai %s — %d damage" % [combo_step, selected.actor_name, int(damage)])
 	else:
-		action_feedback.emit(self, "Dekati lawan untuk menggunakan aksi")
+		action_feedback.emit(self, "Kombo %d meleset — arahkan karakter ke lawan" % combo_step)
+	stats_changed.emit(self)
+
+
+func apply_knockback(direction: Vector3, horizontal_strength: float, vertical_strength: float = 0.0) -> void:
+	if life_state == LifeState.ELIMINATED or is_dodging:
+		return
+	var push := Vector3(direction.x, 0.0, direction.z).normalized()
+	velocity.x = push.x * horizontal_strength
+	velocity.z = push.z * horizontal_strength
+	if is_on_floor():
+		velocity.y = maxf(velocity.y, vertical_strength)
 
 
 func perform_skill() -> void:
@@ -464,6 +590,8 @@ func _apply_team_effect(effect: String, value: float) -> void:
 func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor: bool = false) -> void:
 	if points <= 0.0 or life_state == LifeState.ELIMINATED:
 		return
+	if life_state == LifeState.ALIVE and _dodge_iframe_timer > 0.0:
+		return
 	damage_sequence += 1
 	if life_state == LifeState.KNOCKED_DOWN:
 		knockdown_health = maxf(0.0, knockdown_health - points)
@@ -484,7 +612,12 @@ func apply_game_damage(points: float, attacker: PlayerActor = null, ignore_armor
 			2: reduction = 0.30
 			3: reduction = 0.45
 		reduction *= clampf(armor_durability / 100.0, 0.0, 1.0)
-		reduction = minf(0.75, reduction + _guard_bonus)
+	reduction = minf(0.76, reduction + _guard_bonus)
+	if _manual_guard_timer > 0.0 and is_instance_valid(attacker):
+		var incoming := attacker.global_position - global_position
+		incoming.y = 0.0
+		if incoming.length_squared() > 0.01 and (-global_basis.z).dot(incoming.normalized()) > 0.18:
+			reduction = minf(0.78, reduction + 0.38)
 
 	var absorbed := points * reduction
 	var final_damage := points - absorbed
