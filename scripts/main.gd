@@ -7,7 +7,10 @@ const LOOT_SCRIPT = preload("res://scripts/loot_pickup.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle_actor.gd")
 const AUDIO_SCRIPT = preload("res://scripts/procedural_audio.gd")
 const WORLD_ASSETS = preload("res://scripts/world_asset_library.gd")
+const WATER_VOLUME_SCRIPT = preload("res://scripts/water_volume.gd")
+const DOOR_SCRIPT = preload("res://scripts/door_interactable.gd")
 const GRASS_SHADER = preload("res://shaders/wind_grass.gdshader")
+const WATER_SHADER = preload("res://shaders/water_surface.gdshader")
 
 var local_player: PlayerActor
 var all_actors: Array[PlayerActor] = []
@@ -39,12 +42,14 @@ var _district_markers: Array[Label3D] = []
 var _building_asset_index: int = 0
 var _grass_material: ShaderMaterial
 var _grass_instance: MultiMeshInstance3D
+var _interior_scene: PackedScene
 
 
 func _ready() -> void:
 	randomize()
 	profile_data = LocalProfile.load_data()
 	settings_data = LocalSettings.load_data()
+	_interior_scene = load("res://assets/interiors/rumah_nusantara.glb") as PackedScene
 	_build_environment()
 	game_audio = AUDIO_SCRIPT.new()
 	add_child(game_audio)
@@ -102,7 +107,6 @@ func _build_environment() -> void:
 func _build_nusantara_map() -> void:
 	_add_ground(Vector3(0, -0.55, 0), Vector3(320, 1, 320), Color(0.23, 0.42, 0.25), "Pulau Nusantara")
 	_add_ground(Vector3(0, -0.38, 153), Vector3(320, 0.3, 16), Color(0.83, 0.72, 0.48), "Pantai")
-	_add_ground(Vector3(0, -0.48, 171), Vector3(320, 0.25, 28), Color(0.12, 0.42, 0.62), "Laut")
 	_add_ground(Vector3(-115, -0.35, -75), Vector3(65, 0.25, 70), Color(0.31, 0.48, 0.25), "Sawah")
 	_add_ground(Vector3(105, -0.34, 88), Vector3(72, 0.25, 68), Color(0.27, 0.42, 0.22), "Hutan")
 
@@ -179,20 +183,9 @@ func _build_map_details() -> void:
 	detail_layer.add_to_group("map_detail_layer")
 	add_child(detail_layer)
 
-	# A shallow decorative river, two crossings, and natural stone banks.
-	var river := MeshInstance3D.new()
-	river.name = "KaliNusantara"
-	var river_mesh := PlaneMesh.new()
-	river_mesh.size = Vector2(13.0, 142.0)
-	river.mesh = river_mesh
-	river.position = Vector3(-37.0, -0.018, 28.0)
-	var water_material := StandardMaterial3D.new()
-	water_material.albedo_color = Color(0.12, 0.43, 0.56, 0.92)
-	water_material.roughness = 0.24
-	water_material.metallic = 0.08
-	water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	river.material_override = water_material
-	detail_layer.add_child(river)
+	# River and sea use the same animated surface and swim volume.
+	_add_water_volume(detail_layer, "KaliNusantara", Vector3(-37.0, 0.035, 28.0), Vector2(13.0, 142.0), Vector3(13.0, 3.8, 142.0))
+	_add_water_volume(detail_layer, "LautNusantara", Vector3(0.0, 0.04, 171.0), Vector2(320.0, 28.0), Vector3(320.0, 4.0, 28.0))
 	for bank_side in [-1.0, 1.0]:
 		for index in range(18):
 			var stone := MeshInstance3D.new()
@@ -531,31 +524,116 @@ func _collect_asset_bounds(root: Node3D, current: Node, points: Array[Vector3]) 
 
 
 func _add_house(at: Vector3, wall_color: Color, has_veranda: bool) -> void:
-	_add_building(at, Vector3(12, 5.5, 10), wall_color)
+	var house := Node3D.new()
+	house.name = "EnterableHouse"
+	house.position = at
+	house.add_to_group("enterable_houses")
+	add_child(house)
+
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "InteriorFloorCollision"
+	var floor_collision := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(11.8, 0.20, 9.8)
+	floor_collision.shape = floor_shape
+	floor_body.add_child(floor_collision)
+	var floor_mesh := MeshInstance3D.new()
+	var floor_box := BoxMesh.new()
+	floor_box.size = floor_shape.size
+	floor_mesh.mesh = floor_box
+	floor_mesh.position.y = -0.02
+	floor_mesh.material_override = WORLD_ASSETS.make_pbr_material("concrete", 2.2)
+	if floor_mesh.material_override == null:
+		floor_mesh.material_override = _material(Color(0.56, 0.49, 0.39))
+	floor_body.add_child(floor_mesh)
+	house.add_child(floor_body)
+
+	# Four wall sections leave a real doorway opening at the front.
+	_add_house_wall(house, Vector3(0.52, 3.25, 10.0), Vector3(-5.74, 1.62, 0.0), wall_color)
+	_add_house_wall(house, Vector3(0.52, 3.25, 10.0), Vector3(5.74, 1.62, 0.0), wall_color)
+	_add_house_wall(house, Vector3(12.0, 3.25, 0.52), Vector3(0.0, 1.62, 4.74), wall_color)
+	_add_house_wall(house, Vector3(5.05, 3.25, 0.52), Vector3(-3.47, 1.62, -4.74), wall_color)
+	_add_house_wall(house, Vector3(5.05, 3.25, 0.52), Vector3(3.47, 1.62, -4.74), wall_color)
+	_add_house_wall(house, Vector3(1.90, 0.56, 0.52), Vector3(0.0, 2.97, -4.74), wall_color)
+
 	var roof := MeshInstance3D.new()
-	var roof_mesh := PrismMesh.new()
-	roof_mesh.size = Vector3(14, 3.2, 12)
+	roof.name = "HouseRoof"
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(13.0, 0.48, 11.0)
 	roof.mesh = roof_mesh
-	roof.position = at + Vector3(0, 7.1, 0)
-	roof.material_override = _material(Color(0.35, 0.16, 0.11))
-	add_child(roof)
-	_add_detail_box(self, "RoofRidge", Vector3(14.4, 0.22, 0.24), at + Vector3(0, 8.68, 0), Color(0.24, 0.11, 0.08))
-	for side in [-1.0, 1.0]:
-		_add_detail_box(self, "RoofEave", Vector3(14.5, 0.16, 0.2), at + Vector3(0, 5.85, side * 5.15), Color(0.28, 0.13, 0.1))
+	roof.position = Vector3(0.0, 3.52, 0.0)
+	roof.material_override = WORLD_ASSETS.make_pbr_material("metal", 1.4)
+	if roof.material_override == null:
+		roof.material_override = _material(Color(0.35, 0.16, 0.11))
+	house.add_child(roof)
+
+	var door = DOOR_SCRIPT.new()
+	door.name = "FrontDoor"
+	door.position = Vector3(0.0, 0.0, -4.78)
+	house.add_child(door)
+
+	# The furniture is authored and exported from Blender, not generated as empty placeholders.
+	if _interior_scene != null:
+		var interior := _interior_scene.instantiate() as Node3D
+		if interior != null:
+			interior.name = "BlenderFurnishedInterior"
+			house.add_child(interior)
+
 	if has_veranda:
-		var veranda := MeshInstance3D.new()
-		var veranda_mesh := BoxMesh.new()
-		veranda_mesh.size = Vector3(4, 0.4, 5)
-		veranda.mesh = veranda_mesh
-		veranda.position = at + Vector3(0, 1.3, 7)
-		veranda.material_override = _material(Color(0.45, 0.31, 0.2))
-		add_child(veranda)
+		_add_detail_box(house, "VerandaDeck", Vector3(4.6, 0.34, 3.4), Vector3(0.0, 0.13, 6.65), Color(0.45, 0.31, 0.2))
 		for side in [-1.0, 1.0]:
 			for post_z in [5.3, 8.4]:
-				_add_cylinder_detail(self, at + Vector3(side * 1.8, 0.0, post_z), 0.11, 2.65, Color(0.34, 0.22, 0.14))
-			_add_detail_box(self, "VerandaRail", Vector3(0.12, 0.12, 3.25), at + Vector3(side * 1.8, 1.05, 6.85), Color(0.52, 0.34, 0.2))
-		_add_detail_box(self, "VerandaStep", Vector3(2.2, 0.18, 0.75), at + Vector3(0, 0.12, 9.55), Color(0.48, 0.34, 0.22))
-		_add_detail_box(self, "VerandaAwning", Vector3(4.8, 0.18, 3.6), at + Vector3(0, 3.0, 7.0), Color(0.4, 0.22, 0.15))
+				_add_cylinder_detail(house, Vector3(side * 1.8, 0.0, post_z), 0.11, 2.65, Color(0.34, 0.22, 0.14))
+			_add_detail_box(house, "VerandaRail", Vector3(0.12, 0.12, 3.25), Vector3(side * 1.8, 1.05, 6.85), Color(0.52, 0.34, 0.2))
+		_add_detail_box(house, "VerandaStep", Vector3(2.2, 0.18, 0.75), Vector3(0.0, 0.12, 9.55), Color(0.48, 0.34, 0.22))
+
+
+func _add_house_wall(parent: Node3D, dimensions: Vector3, at: Vector3, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = "HouseWallCollision"
+	body.position = at
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	collision.shape = shape
+	body.add_child(collision)
+	var visual := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	visual.mesh = mesh
+	var wall_material := WORLD_ASSETS.make_pbr_material("bricks", 2.0)
+	visual.material_override = wall_material if wall_material != null else _material(color)
+	body.add_child(visual)
+	parent.add_child(body)
+
+
+func _add_water_volume(parent: Node3D, water_name: String, at: Vector3, plane_size: Vector2, volume_size: Vector3) -> void:
+	var surface := MeshInstance3D.new()
+	surface.name = water_name
+	var plane := PlaneMesh.new()
+	plane.size = plane_size
+	plane.subdivide_width = 48
+	plane.subdivide_depth = 48
+	surface.mesh = plane
+	surface.position = at
+	var water_material := ShaderMaterial.new()
+	water_material.shader = WATER_SHADER
+	water_material.set_shader_parameter("wave_strength", 0.045)
+	water_material.set_shader_parameter("wave_speed", 1.25)
+	surface.material_override = water_material
+	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(surface)
+
+	var volume = WATER_VOLUME_SCRIPT.new()
+	volume.name = water_name + "SwimVolume"
+	volume.position = at
+	var water_collision := CollisionShape3D.new()
+	var water_shape := BoxShape3D.new()
+	water_shape.size = volume_size
+	water_collision.shape = water_shape
+	water_collision.position.y = -volume_size.y * 0.5 + 0.30
+	volume.add_child(water_collision)
+	parent.add_child(volume)
 
 
 func _add_market_stalls(origin: Vector3) -> void:
@@ -815,6 +893,7 @@ func _build_hud() -> void:
 	hud.revive_pressed.connect(_on_revive)
 	hud.item_pressed.connect(_on_use_item)
 	hud.vehicle_pressed.connect(_on_vehicle)
+	hud.interact_pressed.connect(_on_interact)
 	hud.jump_pressed.connect(_on_jump)
 	hud.sprint_changed.connect(_on_sprint_changed)
 
@@ -1055,6 +1134,27 @@ func _on_sprint_changed(active: bool) -> void:
 		local_player.set_sprint_active(active)
 		if active and is_instance_valid(game_audio):
 			game_audio.play_effect("sprint")
+
+
+func _on_interact() -> void:
+	if not is_instance_valid(local_player) or local_player.life_state != PlayerActor.LifeState.ALIVE:
+		return
+	var nearest_door: Node
+	var nearest_distance := 3.2
+	for node in get_tree().get_nodes_in_group("interactable_doors"):
+		if not is_instance_valid(node) or not node.has_method("toggle_door"):
+			continue
+		var distance := local_player.global_position.distance_to((node as Node3D).global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_door = node
+	if nearest_door != null:
+		nearest_door.call("toggle_door")
+		hud.show_message("Pintu dibuka" if bool(nearest_door.get("is_open")) else "Pintu ditutup")
+		if is_instance_valid(game_audio):
+			game_audio.play_effect("action")
+	else:
+		hud.show_message("Dekati pintu rumah untuk berinteraksi")
 
 
 func _on_vehicle() -> void:
