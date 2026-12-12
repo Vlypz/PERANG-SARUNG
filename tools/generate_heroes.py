@@ -286,15 +286,19 @@ def render_portrait(path):
     target=Vector((0.0,0.0,1.20))
     camera.rotation_euler=(target-Vector(camera.location)).to_track_quat("-Z","Y").to_euler()
     camera.data.lens=58
-    engines={item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
-    scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    # Cycles CPU is deterministic and works on GitHub's headless Linux runners
+    # without requiring an EGL/OpenGL display context.
+    scene.render.engine="CYCLES"
+    scene.cycles.device="CPU"
+    scene.cycles.samples=20
+    scene.cycles.use_denoising=True
     scene.render.resolution_x=512
     scene.render.resolution_y=512
     scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.image_settings.color_mode="RGBA"
     scene.render.film_transparent=False
-    scene.view_settings.view_transform="AgX" if "AgX" in {item.name for item in bpy.types.ColorManagedViewSettings.bl_rna.properties["view_transform"].enum_items} else "Standard"
+    scene.view_settings.view_transform="AgX"
     scene.render.filepath=path
     bpy.ops.render.render(write_still=True)
     if not os.path.isfile(path) or os.path.getsize(path)<5000:
