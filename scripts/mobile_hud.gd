@@ -10,6 +10,8 @@ signal revive_pressed
 signal item_pressed
 signal vehicle_pressed
 signal interact_pressed
+signal dodge_pressed
+signal guard_pressed
 signal jump_pressed
 signal sprint_changed(active: bool)
 signal start_match(mode: int, bots: bool, character_index: int, match_size: int, bot_difficulty: int, loadout_id: String)
@@ -137,6 +139,8 @@ func _build_hud() -> void:
 	_add_action_button(root, "LOMPAT", -166, -314, -22, -254, func() -> void: jump_pressed.emit())
 	_add_hold_button(root, "SPRINT", -310, -314, -166, -254)
 	_add_action_button(root, "INTERAKSI", -310, -386, -166, -326, func() -> void: interact_pressed.emit())
+	_add_action_button(root, "DODGE", -166, -386, -22, -326, func() -> void: dodge_pressed.emit())
+	_add_action_button(root, "TANGKIS", -310, -458, -166, -398, func() -> void: guard_pressed.emit())
 
 
 func _apply_modern_theme() -> void:
