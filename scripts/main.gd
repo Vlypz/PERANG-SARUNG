@@ -11,6 +11,8 @@ const WATER_VOLUME_SCRIPT = preload("res://scripts/water_volume.gd")
 const DOOR_SCRIPT = preload("res://scripts/door_interactable.gd")
 const GRASS_SHADER = preload("res://shaders/wind_grass.gdshader")
 const WATER_SHADER = preload("res://shaders/water_surface.gdshader")
+const WEATHER_SCRIPT = preload("res://scripts/world_weather.gd")
+const SUPPLY_DROP_SCRIPT = preload("res://scripts/supply_drop.gd")
 
 var local_player: PlayerActor
 var all_actors: Array[PlayerActor] = []
@@ -49,6 +51,10 @@ var _building_asset_index: int = 0
 var _grass_material: ShaderMaterial
 var _grass_instance: MultiMeshInstance3D
 var _interior_scene: PackedScene
+var world_weather: WorldWeather
+var _supply_drop_count: int = 0
+var _next_supply_drop_time: float = 70.0
+var _supply_drop_warning_sent: bool = false
 
 
 func _ready() -> void:
@@ -57,6 +63,10 @@ func _ready() -> void:
 	settings_data = LocalSettings.load_data()
 	_interior_scene = load("res://assets/interiors/rumah_nusantara.glb") as PackedScene
 	_build_environment()
+	world_weather = WEATHER_SCRIPT.new()
+	world_weather.name = "NusantaraWeather"
+	add_child(world_weather)
+	world_weather.configure(_world_environment, sunlight)
 	game_audio = AUDIO_SCRIPT.new()
 	add_child(game_audio)
 	_apply_local_settings(settings_data)
@@ -75,9 +85,13 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_world_cycle(delta)
 	_update_grass_reaction()
+	if is_instance_valid(world_weather):
+		var weather_focus := local_player.global_position if is_instance_valid(local_player) else Vector3.ZERO
+		world_weather.update_weather(delta, _world_daylight, weather_focus)
 	if not match_started or match_finished:
 		return
 	match_time += delta
+	_update_supply_drop_event()
 	ai_update_timer -= delta
 	if ai_update_timer <= 0.0:
 		ai_update_timer = 0.8
@@ -921,6 +935,9 @@ func _start_match(mode: int, use_bots: bool, character_index: int, requested_cou
 	if is_instance_valid(game_audio):
 		game_audio.play_effect("start")
 	match_time = 0.0
+	_supply_drop_count = 0
+	_next_supply_drop_time = 70.0
+	_supply_drop_warning_sent = false
 	kills = 0
 	selected_character = CharacterCatalog.get_character(character_index)
 	selected_character["style"] = character_index
@@ -948,6 +965,8 @@ func _clear_match() -> void:
 	if is_instance_valid(safe_zone):
 		safe_zone.queue_free()
 	safe_zone = null
+	for drop in get_tree().get_nodes_in_group("supply_drops"):
+		drop.queue_free()
 	for node in get_tree().get_nodes_in_group("loot"):
 		node.queue_free()
 	local_player = null
@@ -1036,6 +1055,59 @@ func _spawn_vehicles() -> void:
 		vehicle.position = data["position"]
 		add_child(vehicle)
 		vehicles.append(vehicle)
+
+
+
+func _update_supply_drop_event() -> void:
+	var time_until_drop := _next_supply_drop_time - match_time
+	if time_until_drop <= 10.0 and time_until_drop > 0.0 and not _supply_drop_warning_sent:
+		_supply_drop_warning_sent = true
+		hud.show_message("PESAWAT LOGISTIK TERDETEKSI — SUPPLY DROP 10 DETIK LAGI!")
+	if time_until_drop <= 0.0:
+		_spawn_supply_drop(_choose_supply_drop_position())
+		_supply_drop_count += 1
+		_next_supply_drop_time = match_time + 115.0
+		_supply_drop_warning_sent = false
+		hud.show_message("SUPPLY DROP MENDARAT! Cari suar merah untuk perlengkapan langka.")
+		if is_instance_valid(game_audio):
+			game_audio.play_effect("start")
+
+
+func _choose_supply_drop_position() -> Vector3:
+	var center := safe_zone.current_center if is_instance_valid(safe_zone) else Vector3.ZERO
+	var search_radius := 62.0
+	if is_instance_valid(safe_zone):
+		search_radius = minf(search_radius, maxf(18.0, safe_zone.current_radius * 0.55))
+	for attempt in range(24):
+		var candidate := center + Vector3(randf_range(-search_radius, search_radius), 0.0, randf_range(-search_radius, search_radius))
+		candidate.x = clampf(candidate.x, -145.0, 145.0)
+		candidate.z = clampf(candidate.z, -140.0, 140.0)
+		var inside_river := absf(candidate.x + 37.0) < 10.0 and candidate.z > -45.0 and candidate.z < 112.0
+		if not inside_river:
+			return candidate
+	return Vector3(42.0, 0.0, -18.0)
+
+
+func _spawn_supply_drop(at: Vector3) -> Node3D:
+	var drop: Node3D = SUPPLY_DROP_SCRIPT.new()
+	drop.name = "SupplyDrop_%02d" % (_supply_drop_count + 1)
+	drop.position = Vector3(at.x, 0.0, at.z)
+	add_child(drop)
+	var rare_items: Array[Dictionary] = [
+		{"id":"medical-kit", "name":"P3K Premium", "heal":90.0, "kind":"heal", "value":90.0, "color":Color(0.98, 0.28, 0.22)},
+		{"id":"armor-three", "name":"Pelindung Premium", "heal":0.0, "kind":"armor", "value":3.0, "color":Color(0.94, 0.68, 0.22)},
+		{"id":"signal-marker", "name":"Penanda Taktis", "heal":0.0, "kind":"ultimate", "value":45.0, "color":Color(0.22, 0.82, 1.0)},
+		{"id":"energy-drink", "name":"Minuman Energi", "heal":0.0, "kind":"speed", "value":10.0, "color":Color(0.25, 0.9, 0.58)}
+	]
+	for index in range(rare_items.size()):
+		var item: Dictionary = rare_items[index]
+		var pickup: LootPickup = LOOT_SCRIPT.new()
+		pickup.add_to_group("loot")
+		pickup.configure(str(item["id"]), str(item["name"]), float(item["heal"]), item["color"], str(item["kind"]), float(item["value"]))
+		var angle := TAU * float(index) / float(rare_items.size())
+		pickup.position = Vector3(at.x + cos(angle) * 2.8, 0.0, at.z + sin(angle) * 2.8)
+		add_child(pickup)
+	return drop
 
 
 func _spawn_match_loot() -> void:
@@ -1309,10 +1381,11 @@ func _update_status() -> void:
 	if not is_instance_valid(local_player):
 		return
 	var timer_text := "%02d:%02d" % [int(match_time) / 60, int(match_time) % 60]
+	var weather_name := world_weather.get_state_name() if is_instance_valid(world_weather) else "CERAH"
 	hud.set_status(
-		"%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s  •  %s" % [
+		"%s  •  %s  •  %d/%d\n%s\nELIMINASI: %d  •  %s  •  %s  •  %s" % [
 			"PERANG SARUNG", MatchRules.mode_name(active_mode), alive_count, match_target_size,
-			local_player.get_status_text(), kills, timer_text, _world_phase_name()
+			local_player.get_status_text(), kills, timer_text, _world_phase_name(), weather_name
 		]
 	)
 	hud.set_stamina(local_player.stamina)

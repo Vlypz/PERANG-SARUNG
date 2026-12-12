@@ -11,6 +11,8 @@ const VehicleScript = preload("res://scripts/vehicle_actor.gd")
 const WorldAssets = preload("res://scripts/world_asset_library.gd")
 const WaterVolumeScript = preload("res://scripts/water_volume.gd")
 const DoorScript = preload("res://scripts/door_interactable.gd")
+const WeatherScript = preload("res://scripts/world_weather.gd")
+const SupplyDropScript = preload("res://scripts/supply_drop.gd")
 
 
 func _check(condition: bool, description: String) -> bool:
@@ -251,6 +253,30 @@ func _initialize() -> void:
 	if not _check((participants[0] as PlayerActor).inventory.has("medical-kit"), "assertion at smoke_test.gd:100"): return
 	var hud = game_scene.get("hud")
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
+	var weather: Node = game_scene.get_node_or_null("NusantaraWeather")
+	if not _check(is_instance_valid(weather), "dynamic Nusantara weather controller missing"): return
+	if not _check(int(weather.call("get_rain_particle_count")) == 380, "mobile rain particle system was not created"): return
+	weather.call("update_weather", 50.0, 0.55, Vector3.ZERO)
+	if not _check(str(weather.call("get_state_name")) == "GERIMIS", "weather did not advance into drizzle"): return
+	var rain_particles := weather.get_node_or_null("RainParticles") as CPUParticles3D
+	if not _check(is_instance_valid(rain_particles) and rain_particles.emitting, "drizzle did not activate rain particles"): return
+	weather.call("update_weather", 31.0, 0.55, Vector3.ZERO)
+	if not _check(str(weather.call("get_state_name")) == "HUJAN TROPIS" and rain_particles.emitting, "tropical storm transition failed"): return
+	if not _check(SupplyDropScript != null, "supply drop visual script failed to preload"): return
+	game_scene.set("match_time", 60.0)
+	game_scene.call("_update_supply_drop_event")
+	var hud_message: Label = hud.get("_message_label")
+	if not _check(is_instance_valid(hud_message) and hud_message.text.contains("10 DETIK"), "supply drop warning did not appear before landing"): return
+	var loot_count_before_drop := game_scene.get_tree().get_nodes_in_group("loot").size()
+	game_scene.set("match_time", 70.1)
+	game_scene.call("_update_supply_drop_event")
+	await process_frame
+	var active_drops := game_scene.get_tree().get_nodes_in_group("supply_drops")
+	if not _check(active_drops.size() == 1, "scheduled supply drop did not spawn"): return
+	if not _check(game_scene.get_tree().get_nodes_in_group("loot").size() == loot_count_before_drop + 4, "supply drop must grant four rare pickups"): return
+	var supply_visual: Node = active_drops[0]
+	if not _check(supply_visual.get_node_or_null("CrateBody") != null and supply_visual.get_node_or_null("SupplyDropBeam") != null and supply_visual.get_node_or_null("BeaconLight") != null, "supply crate beacon visual incomplete"): return
+	if not _check(int(game_scene.get("_supply_drop_count")) == 1, "supply drop counter did not update"): return
 	if not _check(hud.has_signal("dodge_pressed") and hud.has_signal("guard_pressed"), "mobile combat buttons are not connected"): return
 	if not _check(is_instance_valid(hud.get("_minimap")), "assertion at smoke_test.gd:103"): return
 	if not _check(game_scene.get("_world_environment") != null and game_scene.get("_sky_material") != null, "dynamic world lighting cycle is not initialized"): return
@@ -283,5 +309,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.08 smoke tests passed: 12 Blender-rigged heroes with portraits and 22 animation clips, 3-stage sarong combos, directional guarding, dodge dash and i-frames, tactical bot strafing/defense, shoulder camera, day-night lighting, swimming, enterable furnished homes, animated doors, CC0 PBR world, Android touch controls, offline Solo/Duo/Squad and 50-player bot fill.")
+	print("PERANG SARUNG V1.09 smoke tests passed: 12 Blender-rigged heroes, 22 animation clips, 3-stage sarong combos, tactical bots, dodge/guard, shoulder camera, day-night lighting, dynamic tropical weather with rain and lightning, scheduled rare-loot supply drops, swimming, enterable furnished homes, CC0 PBR world, Android touch controls, offline Solo/Duo/Squad and 50-player bot fill.")
 	quit()

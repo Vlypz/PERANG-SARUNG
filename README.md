@@ -1,9 +1,17 @@
-# PERANG SARUNG — V1.08 Android Debug
+# PERANG SARUNG — V1.09 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
-**App version:** 1.08 · **Build type:** Debug · **Game mode:** Offline bot match
+**App version:** 1.09 · **Build type:** Debug · **Game mode:** Offline bot match
 
 PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale titles are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
+
+## V1.09 — dynamic tropical weather and rare supply drops
+
+- The Nusantara island now cycles through clear skies, drizzle, tropical downpours and coastal mist. Rain is rendered with a mobile-tuned particle system around the active player; fog density, ambient light and sunlight adapt to each weather state.
+- Tropical storms include short, random lightning flashes. Weather transitions work alongside the existing ten-minute day/night cycle rather than replacing it.
+- A logistics plane event now warns players ten seconds before a supply drop lands. Each drop creates a detailed red-and-gold 3D crate, a pulsing red beacon and a tall visible signal beam.
+- Every drop releases four rare pickups: a premium healing kit, premium woven armor, a tactical signal marker and an energy drink. The first drop arrives after 70 seconds, with later drops scheduled during the match.
+- Supply crates expire automatically, drops are cleared when a match restarts, and the event runs in offline Solo, Duo and Squad matches.
 
 ## V1.08 — deeper combat, tactical bots and living island
 
@@ -79,9 +87,9 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 
 GitHub Actions installs Blender/NumPy, regenerates the 12 hero models, imports them into Godot, runs rig/animation/gameplay tests, commits updated assets, exports the Android ARM64 Debug APK and publishes a release.
 
-From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.08 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
+From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.09 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
 
-Expected APK name: `PERANG-SARUNG-V1.08-DEBUG.apk`
+Expected APK name: `PERANG-SARUNG-V1.09-DEBUG.apk`
 
 ## Honest project boundary
 
@@ -92,4 +100,4 @@ Internet multiplayer with up to 50 human players, authoritative dedicated server
 The Debug APK is for development/testing, not production Play Store signing. It still needs installation and performance testing on physical Android devices.
 
 
-**V1.08 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.
+**V1.09 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.

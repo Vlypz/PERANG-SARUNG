@@ -283,7 +283,7 @@ func _build_lobby() -> void:
 	stack.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "BATTLE ISLAND • V1.07"
+	subtitle.text = "BATTLE ISLAND • V1.09"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 15)
 	stack.add_child(subtitle)
