@@ -253,15 +253,15 @@ jobs:
           mkdir -p build/android
           godot --headless --editor --path . --quit
           godot --headless --path . --export-debug "Android" build/android/PERANG-SARUNG-V1.07-DEBUG.apk
-          test -s build/android/PERANG-SARUNG-V1.06-DEBUG.apk
-          apk_bytes="$(stat -c%s build/android/PERANG-SARUNG-V1.06-DEBUG.apk)"
+          test -s build/android/PERANG-SARUNG-V1.07-DEBUG.apk
+          apk_bytes="$(stat -c%s build/android/PERANG-SARUNG-V1.07-DEBUG.apk)"
           echo "APK_SIZE_BYTES=$apk_bytes"
           if [ "$apk_bytes" -le 104857600 ]; then
             echo "APK is below the requested 100 MiB; refusing to publish this build."
             exit 1
           fi
-          unzip -t build/android/PERANG-SARUNG-V1.06-DEBUG.apk >/dev/null
-          apk_entries="$(unzip -Z1 build/android/PERANG-SARUNG-V1.06-DEBUG.apk)"
+          unzip -t build/android/PERANG-SARUNG-V1.07-DEBUG.apk >/dev/null
+          apk_entries="$(unzip -Z1 build/android/PERANG-SARUNG-V1.07-DEBUG.apk)"
           printf '%s\n' "$apk_entries" | grep -q '^lib/arm64-v8a/'
           echo "APK_ZIP_INTEGRITY=passed"
           echo "APK_ARM64_NATIVE_RUNTIME=present"
@@ -271,7 +271,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PERANG-SARUNG-V1.07-Android-Debug-${{ github.run_number }}
-          path: build/android/PERANG-SARUNG-V1.06-DEBUG.apk
+          path: build/android/PERANG-SARUNG-V1.07-DEBUG.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -280,5 +280,5 @@ jobs:
         with:
           tag_name: perangsarung-v107-debug-${{ github.run_number }}
           name: PERANG SARUNG V1.07 Android Debug ${{ github.run_number }}
-          files: build/android/PERANG-SARUNG-V1.06-DEBUG.apk
+          files: build/android/PERANG-SARUNG-V1.07-DEBUG.apk
           generate_release_notes: true
