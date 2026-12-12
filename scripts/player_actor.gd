@@ -64,6 +64,8 @@ var _sprint_requested: bool = false
 var _stamina_regen_delay: float = 0.0
 var _jump_key_was_down: bool = false
 var _visual: HeroVisual
+var is_swimming: bool = false
+var water_surface_height: float = 0.0
 
 
 func setup(profile: Dictionary, new_team_id: int, new_mode: int, local_player: bool, bot: bool) -> void:
@@ -124,8 +126,26 @@ func _update_stamina(delta: float) -> void:
 			stamina = minf(100.0, stamina + 17.0 * delta)
 
 
+func set_swimming(active: bool, surface_height: float) -> void:
+	is_swimming = active and life_state == LifeState.ALIVE and not vehicle_mode
+	water_surface_height = surface_height
+	if is_swimming:
+		is_sprinting = false
+		_sprint_requested = false
+		action_feedback.emit(self, "Berenang")
+
+
 func perform_jump() -> bool:
-	if life_state != LifeState.ALIVE or vehicle_mode or not is_on_floor() or stamina < 18.0:
+	if life_state != LifeState.ALIVE or vehicle_mode or stamina < 8.0:
+		return false
+	if is_swimming:
+		velocity.y = 3.4
+		stamina = maxf(0.0, stamina - 8.0)
+		_stamina_regen_delay = 0.5
+		action_feedback.emit(self, "Kayuhan renang")
+		stats_changed.emit(self)
+		return true
+	if not is_on_floor() or stamina < 18.0:
 		return false
 	velocity.y = 8.1
 	stamina = maxf(0.0, stamina - 18.0)
@@ -180,7 +200,7 @@ func _physics_process(delta: float) -> void:
 		has_movement_input = has_movement_input or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)
 	elif is_bot:
 		has_movement_input = _sprint_requested
-	is_sprinting = _sprint_requested and has_movement_input and stamina > 0.5 and life_state == LifeState.ALIVE and not vehicle_mode
+	is_sprinting = _sprint_requested and has_movement_input and stamina > 0.5 and life_state == LifeState.ALIVE and not vehicle_mode and not is_swimming
 	_update_stamina(delta)
 
 	if life_state == LifeState.KNOCKED_DOWN:
@@ -224,21 +244,32 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 	var was_airborne := not is_on_floor()
 	var speed_multiplier := 1.45 if _speed_boost_timer > 0.0 else (1.32 if is_sprinting else 1.0)
 	var speed := _base_speed * speed_multiplier
+	if is_swimming:
+		speed = 2.9
+	elif is_sprinting:
+		speed *= 1.0
 	if is_bot:
 		speed *= [0.88, 1.0, 1.12][clampi(bot_difficulty, 0, 2)]
 	var target_horizontal := Vector2(direction.x, direction.z) * speed
 	var current_horizontal := Vector2(velocity.x, velocity.z)
 	var moving := direction.length_squared() > 0.015
-	var acceleration_rate := 27.0 if moving else 33.0
-	if not is_on_floor():
-		acceleration_rate = 9.0
+	var acceleration_rate := 17.0 if moving else 21.0
+	if not is_on_floor() and not is_swimming:
+		acceleration_rate = 7.5
+	if is_swimming:
+		acceleration_rate = 8.5 if moving else 5.0
 	current_horizontal = current_horizontal.move_toward(target_horizontal, acceleration_rate * delta)
 	velocity.x = current_horizontal.x
 	velocity.z = current_horizontal.y
-	_apply_gravity(delta)
+	if is_swimming:
+		var float_target := water_surface_height - 1.18
+		var buoyancy_velocity := clampf((float_target - global_position.y) * 2.4, -1.8, 1.8)
+		velocity.y = move_toward(velocity.y, buoyancy_velocity, 4.8 * delta)
+	else:
+		_apply_gravity(delta)
 	if moving:
 		var target_yaw := atan2(-direction.x, -direction.z)
-		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * 10.5))
+		rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, delta * (7.2 if is_swimming else 8.5)))
 	move_and_slide()
 	if was_airborne and is_on_floor() and is_local_player:
 		action_feedback.emit(self, "Mendarat")
@@ -498,8 +529,12 @@ func eliminate(attacker: PlayerActor = null) -> void:
 		return
 	life_state = LifeState.ELIMINATED
 	current_health = 0.0
+	is_swimming = false
+	is_sprinting = false
 	revive_locked = false
 	_revive_token += 1
+	if is_instance_valid(_visual):
+		_visual.play_death_animation()
 	life_state_changed.emit(self, life_state)
 	eliminated.emit(self, attacker)
 	stats_changed.emit(self)
