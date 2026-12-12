@@ -34,6 +34,7 @@ var _imported_model: Node3D
 var _skeleton: Skeleton3D
 var _animation_player: AnimationPlayer
 var _active_animation: String = ""
+var _combo_step: int = 1
 
 
 func build(profile: Dictionary) -> void:
@@ -261,7 +262,9 @@ func _update_imported_animation(
 	vertical_speed: float,
 	sprinting: bool,
 	reviving: bool,
-	swimming: bool
+	swimming: bool,
+	dodging: bool,
+	combo_step: int
 ) -> void:
 	var desired := "Idle"
 	var looped := true
@@ -269,6 +272,8 @@ func _update_imported_animation(
 		desired = "Death"
 	elif life_state == 1:
 		desired = "Knockdown"
+	elif dodging:
+		desired = "Dodge"
 	elif _victory_timer > 0.0:
 		desired = "Victory"
 	elif swimming:
@@ -280,7 +285,7 @@ func _update_imported_animation(
 	elif _skill_timer > 0.0:
 		desired = "Skill"
 	elif _action_timer > 0.0:
-		desired = "SarungAction"
+		desired = "SarungAction" if combo_step == 1 else ("SarungCombo2" if combo_step == 2 else "SarungCombo3")
 	elif _hit_timer > 0.0:
 		desired = "Hit"
 	elif _talk_timer > 0.0:
@@ -298,7 +303,7 @@ func _update_imported_animation(
 			desired = "Walk"
 		else:
 			desired = "Run"
-	if desired in ["SarungAction", "Skill", "Ultimate", "Hit", "Jump", "Land", "Victory", "Knockdown", "Death"]:
+	if desired in ["SarungAction", "SarungCombo2", "SarungCombo3", "Dodge", "Skill", "Ultimate", "Hit", "Jump", "Land", "Victory", "Knockdown", "Death"]:
 		looped = false
 	if not _play_imported_animation(desired, looped):
 		_drive_imported_rig(planar_speed, life_state)
@@ -371,7 +376,8 @@ func _build_leg(parent: Node3D, label: String, x: float) -> Node3D:
 	return hip
 
 
-func play_action_animation() -> void:
+func play_action_animation(combo_index: int = 1) -> void:
+	_combo_step = clampi(combo_index, 1, 3)
 	_action_timer = 0.82
 
 
@@ -429,6 +435,8 @@ func _process(delta: float) -> void:
 	var sprinting := false
 	var reviving := false
 	var swimming := false
+	var dodging := false
+	var combo_step := 1
 	if actor is CharacterBody3D:
 		var body := actor as CharacterBody3D
 		planar_speed = Vector2(body.velocity.x, body.velocity.z).length()
@@ -438,13 +446,15 @@ func _process(delta: float) -> void:
 		sprinting = bool(actor.get("is_sprinting"))
 		reviving = bool(actor.get("is_reviving"))
 		swimming = bool(actor.get("is_swimming"))
+		dodging = bool(actor.get("is_dodging"))
+		combo_step = int(actor.get("combo_step"))
 		if _was_airborne and grounded:
 			_land_timer = 0.42
 		_was_airborne = not grounded
 
 	if _uses_blender_model:
 		_phase += delta * lerpf(2.3, 10.5, clampf(planar_speed / 7.2, 0.0, 1.0))
-		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving, swimming)
+		_update_imported_animation(planar_speed, life_state, grounded, vertical_speed, sprinting, reviving, swimming, dodging, combo_step)
 		_update_ability_ring()
 		return
 
