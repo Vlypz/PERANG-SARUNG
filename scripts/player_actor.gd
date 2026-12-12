@@ -262,7 +262,7 @@ func _apply_movement(direction: Vector3, delta: float) -> void:
 	velocity.x = current_horizontal.x
 	velocity.z = current_horizontal.y
 	if is_swimming:
-		var float_target := water_surface_height - 1.18
+		var float_target := water_surface_height - 1.55
 		var buoyancy_velocity := clampf((float_target - global_position.y) * 2.4, -1.8, 1.8)
 		velocity.y = move_toward(velocity.y, buoyancy_velocity, 4.8 * delta)
 	else:
