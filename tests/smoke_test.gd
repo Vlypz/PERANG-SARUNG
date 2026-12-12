@@ -255,13 +255,16 @@ func _initialize() -> void:
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
 	var weather: Node = game_scene.get_node_or_null("NusantaraWeather")
 	if not _check(is_instance_valid(weather), "dynamic Nusantara weather controller missing"): return
-	if not _check(int(weather.call("get_rain_particle_count")) == 380, "mobile rain particle system was not created"): return
+	if not _check(int(weather.call("get_rain_particle_count")) >= 1, "mobile rain particle system was not created"): return
+	var rain_mesh_test := weather.get_node_or_null("RainParticles") as CPUParticles3D
+	if not _check(is_instance_valid(rain_mesh_test) and rain_mesh_test.mesh != null, "CPU rain mesh is missing"): return
 	weather.call("update_weather", 50.0, 0.55, Vector3.ZERO)
 	if not _check(str(weather.call("get_state_name")) == "GERIMIS", "weather did not advance into drizzle"): return
 	var rain_particles := weather.get_node_or_null("RainParticles") as CPUParticles3D
 	if not _check(is_instance_valid(rain_particles) and rain_particles.emitting, "drizzle did not activate rain particles"): return
 	weather.call("update_weather", 31.0, 0.55, Vector3.ZERO)
 	if not _check(str(weather.call("get_state_name")) == "HUJAN TROPIS" and rain_particles.emitting, "tropical storm transition failed"): return
+	if not _check(int(weather.call("get_rain_particle_count")) == 380, "heavy tropical rain did not increase particle density"): return
 	if not _check(SupplyDropScript != null, "supply drop visual script failed to preload"): return
 	game_scene.set("match_time", 60.0)
 	game_scene.call("_update_supply_drop_event")
