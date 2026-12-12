@@ -1,9 +1,20 @@
-# PERANG SARUNG — V1.07 Android Debug
+# PERANG SARUNG — V1.08 Android Debug
 
 **Engine:** Godot 4.7.2 stable · **Renderer:** Compatibility · **Platform:** Android ARM64  
-**App version:** 1.07 · **Build type:** Debug · **Game mode:** Offline bot match
+**App version:** 1.08 · **Build type:** Debug · **Game mode:** Offline bot match
 
 PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses sarong-themed, non-graphic game actions and non-weapon utility items. Other battle-royale titles are broad genre references only; this project does not copy protected characters, assets, interface, branding, or code.
+
+## V1.08 — deeper combat, tactical bots and living island
+
+- Sarong combat now chains three distinct attacks with separate damage, reach, stamina cost and recovery timing. The hit check uses range and a forward-facing arc, so attacks no longer connect indiscriminately behind the character.
+- Added the DODGE control: a directional dash with a short invulnerability window, stamina cost and recovery cooldown.
+- Added the TANGKIS control: a short front-facing guard that reduces incoming damage when the attacker is in front.
+- Bot combat now uses the same combo action system as the player, circles and strafes at engagement range, changes attack rhythm by difficulty and may defend when its health is low.
+- Added dedicated Blender clips for SarungCombo2, SarungCombo3 and Dodge. All 12 heroes now have 22 exported animation clips.
+- Camera framing moves to a right-shoulder third-person view, with smoother follow response and wider FOV while sprinting or dodging.
+- The island now has a ten-minute day/night lighting cycle that changes sun direction, light warmth, sky intensity, ambient light and fog colour.
+- Added Android touch controls for dodge and directional guard while keeping the existing joystick, sprint, jump, skill, ultimate, inventory and interaction controls.
 
 ## V1.07 — movement, swimming, enterable homes and visual upgrades
 
@@ -19,7 +30,7 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 ### 1. Character models and animation
 - Twelve separate Blender-generated hero models with 23-bone armatures, skinned meshes, facial geometry and distinct outfits.
 - PBR woven fabric materials and additional sarong diamond/hem details.
-- Nineteen exported clips per hero, including Idle, Walk, Run, Sprint, Jump, Fall, Land, Revive, Victory, SarungAction, Skill, Ultimate, Hit, Knockdown, Death, SwimIdle, Swim, Blink and Talk.
+- Twenty-two exported clips per hero, including Idle, Walk, Run, Sprint, Jump, Fall, Land, Revive, Victory, SarungAction, SarungCombo2, SarungCombo3, Dodge, Skill, Ultimate, Hit, Knockdown, Death, SwimIdle, Swim, Blink and Talk.
 - The game selects locomotion, airborne, landing, action, revive, victory, death and swim clips from actual player/bot state.
 - Lobby 3D hero preview remains available with idle rotation and optimized hidden rendering.
 - Editable Blender source archive: `assets/characters/PERANG_SARUNG_BLENDER_SOURCES.zip`.
@@ -51,7 +62,7 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 - Android launches in landscape orientation. Running the project with Godot Play still starts its configured main scene; the first visible game screen is the lobby, and the match waits for the Start button.
 - 26 vegetation GLBs, 21 city building GLBs and 72 road/traffic prop GLBs from a pinned GitHub source commit are imported. 21 of the buildings replace the city/industrial blockout buildings, with collision volumes retained.
 - Seven 2K PBR surface sets are used for terrain, fields, asphalt, brick, concrete, road surfaces and industrial metal. Verified JPEG PBR maps retain their original compressed bytes in runtime data files and are decoded to 512px on mobile / 1024px on desktop to limit texture memory.
-- The 2K HDR sky provides environment lighting. Imported trees, bushes, ferns, flowers, rocks and plants are distributed over forest, farm and coast districts.
+- The 2K HDR sky provides environment lighting; V1.08 varies its energy and the island lighting across the day/night cycle. Imported trees, bushes, ferns, flowers, rocks and plants are distributed over forest, farm and coast districts.
 - A 2,800-instance grass field bends continuously with wind and reacts around the moving grounded player using a GPU vertex shader. It is a visual deformation effect, not a physical vegetation simulation.
 - The mobile HUD uses rounded dark-glass panels and updated button states for landscape touch play.
 - The Blender hero generator adds smoother facial meshes and improved physically based skin response. Characters remain stylized/semi-realistic original game models, not photoreal scanned humans or motion-captured actors.
@@ -68,17 +79,17 @@ PERANG SARUNG is an original Indonesian 3D battle-arena game. Its identity uses 
 
 GitHub Actions installs Blender/NumPy, regenerates the 12 hero models, imports them into Godot, runs rig/animation/gameplay tests, commits updated assets, exports the Android ARM64 Debug APK and publishes a release.
 
-From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.05 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
+From an Android phone, open the repository's **Actions** tab and select the latest **PERANG SARUNG — Godot V1.08 Android Debug** run. After success, download the APK from **Artifacts** or open its matching GitHub Release.
 
-Expected APK name: `PERANG-SARUNG-V1.07-DEBUG.apk`
+Expected APK name: `PERANG-SARUNG-V1.08-DEBUG.apk`
 
-## Honest V1.05 boundary
+## Honest project boundary
 
-V1.05 improves the playable offline experience and character/world presentation, but it is not the complete planned game. Characters are stylized Blender-generated models with real rigs and animation clips; they are not yet photoreal hand-sculpted production meshes, motion-captured animation or facial blend-shape performances. The map and its buildings are still procedural blockout/detail geometry, not a fully authored open world with enterable interiors. Vehicle models and audio remain procedural game assets.
+V1.08 adds a substantial combat and presentation pass, but it is not the complete planned game. Characters are stylized Blender-generated models with real rigs and animation clips; they are not yet photoreal hand-sculpted production meshes, motion-captured animation or facial blend-shape performances. The map and its buildings are still procedural blockout/detail geometry, not a fully authored open world with enterable interiors. Vehicle models and audio remain procedural game assets.
 
 Internet multiplayer with up to 50 human players, authoritative dedicated servers, matchmaking, relay/reconnect, parties/friends/clans, chat/moderation, cloud save, server-side anti-cheat, ranked seasons, live events, online purchases and connected battle pass are not implemented. Those systems require backend infrastructure and cross-device network testing.
 
 The Debug APK is for development/testing, not production Play Store signing. It still needs installation and performance testing on physical Android devices.
 
 
-**V1.07 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.
+**V1.08 package-size gate:** GitHub Actions only publishes the Debug APK when its measured size exceeds 100 MiB and confirms the runtime PBR asset files are present inside the exported PCK.
