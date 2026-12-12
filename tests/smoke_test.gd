@@ -103,7 +103,7 @@ func _initialize() -> void:
 	await process_frame
 	combo_user.perform_action()
 	if not _check(combo_target.current_health < Actor.MAX_HEALTH, "first sarong combo did not hit an enemy in front"): return
-	var first_combo_health := combo_target.current_health
+	var first_combo_health: float = combo_target.current_health
 	combo_user.set("_action_cooldown", 0.0)
 	combo_user.perform_action()
 	if not _check(int(combo_user.get("combo_step")) == 2 and combo_target.current_health < first_combo_health, "second combo stage did not chain"): return
@@ -136,7 +136,7 @@ func _initialize() -> void:
 	root.add_child(dodge_attacker)
 	await process_frame
 	dodge_actor.set_mobile_input(Vector2(0.0, -1.0))
-	var health_before_dodge := dodge_actor.current_health
+	var health_before_dodge: float = dodge_actor.current_health
 	if not _check(dodge_actor.perform_dodge() and dodge_actor.is_dodging, "dodge dash failed to activate"): return
 	dodge_actor.apply_game_damage(70.0, dodge_attacker)
 	if not _check(is_equal_approx(dodge_actor.current_health, health_before_dodge), "dodge invulnerability window did not prevent the test hit"): return
