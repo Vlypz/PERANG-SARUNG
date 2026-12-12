@@ -9,6 +9,8 @@ const Settings = preload("res://scripts/local_settings.gd")
 const HeroVisualScript = preload("res://scripts/hero_visual.gd")
 const VehicleScript = preload("res://scripts/vehicle_actor.gd")
 const WorldAssets = preload("res://scripts/world_asset_library.gd")
+const WaterVolumeScript = preload("res://scripts/water_volume.gd")
+const DoorScript = preload("res://scripts/door_interactable.gd")
 
 
 func _check(condition: bool, description: String) -> bool:
@@ -39,7 +41,7 @@ func _initialize() -> void:
 		if not _check(hero_visual.has_blender_model(), "missing imported Blender model: " + str(hero_profile.get("id"))): return
 		if not _check(hero_visual.get_skeleton_bone_count() >= 23, "incomplete armature: " + str(hero_profile.get("id"))): return
 		var clips := hero_visual.get_model_animation_names()
-		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Blink", "Talk"]:
+		for expected_clip in ["Idle", "Walk", "Run", "Sprint", "Jump", "Fall", "Land", "Revive", "Victory", "SarungAction", "Skill", "Ultimate", "Hit", "Knockdown", "Death", "SwimIdle", "Swim", "Blink", "Talk"]:
 			var clip_found := false
 			for clip_name in clips:
 				if str(clip_name).to_lower().ends_with(str(expected_clip).to_lower()):
@@ -72,6 +74,22 @@ func _initialize() -> void:
 	squad.set_armor(2, 100.0)
 	if not _check(is_equal_approx(squad.armor_durability, 100.0), "assertion at smoke_test.gd:56"): return
 	squad.queue_free()
+
+	var door = DoorScript.new()
+	root.add_child(door)
+	await process_frame
+	door.toggle_door()
+	if not _check(bool(door.get("is_open")), "door interaction did not change door state"): return
+	door.toggle_door()
+	door.queue_free()
+	await process_frame
+
+	var water_volume = WaterVolumeScript.new()
+	root.add_child(water_volume)
+	await process_frame
+	if not _check(water_volume is Area3D and water_volume.is_in_group("water_volumes"), "swim volume did not initialize"): return
+	water_volume.queue_free()
+	await process_frame
 
 	var bike = VehicleScript.new()
 	root.add_child(bike)
@@ -119,6 +137,18 @@ func _initialize() -> void:
 	if not _check(movement_actor.is_on_floor(), "jump test actor did not settle on the floor"): return
 	if not _check(movement_actor.perform_jump(), "jump should start while grounded with stamina"): return
 	if not _check(movement_actor.velocity.y > 0.0, "jump did not apply upward velocity"): return
+	var swimmer = Actor.new()
+	swimmer.setup(Catalog.get_character(3), 0, Rules.Mode.SOLO, true, false)
+	swimmer.position = Vector3(1002.0, 0.04, 0.0)
+	root.add_child(swimmer)
+	await physics_frame
+	swimmer.set_swimming(true, 1.8)
+	if not _check(swimmer.is_swimming, "water entry did not activate swimming state"): return
+	swimmer.set_mobile_input(Vector2(0.0, -1.0))
+	await physics_frame
+	if not _check(swimmer.velocity.z < 0.0, "swimming input did not move the character"): return
+	swimmer.set_swimming(false, 1.8)
+	swimmer.queue_free()
 	movement_actor.queue_free()
 	test_floor.queue_free()
 	await process_frame
@@ -169,6 +199,13 @@ func _initialize() -> void:
 	if not _check(is_instance_valid(hud), "assertion at smoke_test.gd:102"): return
 	if not _check(is_instance_valid(hud.get("_minimap")), "assertion at smoke_test.gd:103"): return
 	if not _check(hud.has_character_preview(), "Blender hero preview not displayed in lobby"): return
+	if not _check(ResourceLoader.exists("res://assets/characters/portraits/bima.png"), "matching Blender-rendered character portrait missing"): return
+	var portrait: TextureRect = hud.get("_character_portrait")
+	if not _check(is_instance_valid(portrait) and portrait.texture != null, "character selection portrait is not connected"): return
+	if not _check(game_scene.get_tree().get_nodes_in_group("enterable_houses").size() >= 14, "enterable house shells missing"): return
+	if not _check(game_scene.get_tree().get_nodes_in_group("interactable_doors").size() >= 14, "animated house doors missing"): return
+	if not _check(game_scene.get_tree().get_nodes_in_group("water_volumes").size() >= 2, "river and ocean swim volumes missing"): return
+	if not _check(ResourceLoader.exists("res://assets/interiors/rumah_nusantara.glb"), "Blender interior furniture GLB missing"): return
 	hud.set_stamina(64.0)
 	if not _check(is_equal_approx(hud.get_stamina_value(), 64.0), "stamina meter not connected"): return
 	if not _check(game_scene.get_tree().get_nodes_in_group("imported_realistic_trees").size() >= 30, "full-size textured tree assets missing from the forest"): return
@@ -190,5 +227,5 @@ func _initialize() -> void:
 	game_scene.queue_free()
 	await process_frame
 
-	print("PERANG SARUNG V1.06 smoke tests passed: 12 Blender heroes, 16 animation clips per hero, refined PBR skin and facial geometry, 119 imported world models, seven PBR surface sets, 21 imported city buildings, 2,800 wind/footstep-reactive grass instances, modern landscape HUD, mobile jump/sprint and detailed motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
+	print("PERANG SARUNG V1.07 smoke tests passed: 12 Blender-rigged heroes with rendered portraits and 19 animation clips including swimming/death, smooth movement, enterable furnished homes, animated hinged doors, river/ocean swim volumes, 119 imported world models, seven PBR surface sets, 21 imported city buildings, 2,800 reactive grass instances, landscape interaction HUD, motorbikes, offline Solo/Duo/Squad, 50-player bot fill, progression, settings and minimap.")
 	quit()
