@@ -107,7 +107,11 @@ func _initialize() -> void:
 	if not _check(movement_actor.stamina < 100.0, "sprint did not consume stamina"): return
 	movement_actor.set_sprint_active(false)
 	movement_actor.set_mobile_input(Vector2(0.0, 1.0))
-	await physics_frame
+	# Reversing direction must first brake the previous forward velocity.
+	# Allow several physics ticks so the assertion checks the final direction,
+	# not whether inertia reaches +Z in a single frame.
+	for _frame in range(8):
+		await physics_frame
 	if not _check(movement_actor.velocity.z > 0.1, "joystick down must move backward along +Z"): return
 	movement_actor.set_mobile_input(Vector2.ZERO)
 	await physics_frame
