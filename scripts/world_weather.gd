@@ -30,15 +30,13 @@ func _build_rain() -> void:
 	_rain.lifetime = 0.82
 	_rain.emitting = false
 	_rain.local_coords = true
-	var particle_material := ParticleProcessMaterial.new()
-	particle_material.direction = Vector3(0.0, -1.0, 0.0)
-	particle_material.spread = 5.0
-	particle_material.initial_velocity_min = 23.0
-	particle_material.initial_velocity_max = 29.0
-	particle_material.gravity = Vector3(0.0, -7.0, 0.0)
-	particle_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	particle_material.emission_box_extents = Vector3(18.0, 10.0, 18.0)
-	_rain.process_material = particle_material
+	_rain.direction = Vector3(0.0, -1.0, 0.0)
+	_rain.spread = 5.0
+	_rain.initial_velocity_min = 23.0
+	_rain.initial_velocity_max = 29.0
+	_rain.gravity = Vector3(0.0, -7.0, 0.0)
+	_rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_rain.emission_box_extents = Vector3(18.0, 10.0, 18.0)
 	var rain_mesh := QuadMesh.new()
 	rain_mesh.size = Vector2(0.035, 0.72)
 	var rain_material := StandardMaterial3D.new()
@@ -47,7 +45,7 @@ func _build_rain() -> void:
 	rain_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	rain_material.albedo_color = Color(0.55, 0.76, 0.94, 0.62)
 	rain_mesh.material = rain_material
-	_rain.draw_pass_1 = rain_mesh
+	_rain.mesh = rain_mesh
 	add_child(_rain)
 
 
@@ -64,7 +62,7 @@ func update_weather(delta: float, daylight: float, focus_position: Vector3) -> v
 			_lightning_flash = 0.0
 			_lightning_countdown = 12.0
 	_rain.emitting = float(current_state["rain"]) > 0.0
-	_rain.amount = int(round(380.0 * float(current_state["rain"])))
+	_rain.amount = maxi(1, int(round(380.0 * float(current_state["rain"]))))
 	_rain.position = focus_position + Vector3(0.0, 13.0, 0.0)
 	if _weather_index == 2:
 		_lightning_countdown -= delta
