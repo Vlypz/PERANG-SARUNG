@@ -27,7 +27,6 @@ func _build_rain() -> void:
 	_rain = CPUParticles3D.new()
 	_rain.name = "RainParticles"
 	_rain.amount = 380
-	_rain.amount_ratio = 0.0
 	_rain.lifetime = 0.82
 	_rain.emitting = false
 	_rain.local_coords = true
@@ -65,8 +64,8 @@ func update_weather(delta: float, daylight: float, focus_position: Vector3) -> v
 			_lightning_flash = 0.0
 			_lightning_countdown = 12.0
 	_rain.emitting = float(current_state["rain"]) > 0.0
-	_rain.amount_ratio = float(current_state["rain"])
-	_rain.global_position = focus_position + Vector3(0.0, 13.0, 0.0)
+	_rain.amount = int(round(380.0 * float(current_state["rain"])))
+	_rain.position = focus_position + Vector3(0.0, 13.0, 0.0)
 	if _weather_index == 2:
 		_lightning_countdown -= delta
 		if _lightning_countdown <= 0.0:
