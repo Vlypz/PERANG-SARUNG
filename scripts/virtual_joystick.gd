@@ -18,12 +18,12 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and _finger_id == -1:
 			_finger_id = event.index
-			_update_from_position(event.position)
+			_update_from_position(_screen_to_local(event.position))
 		elif not event.pressed and event.index == _finger_id:
 			_finger_id = -1
 			_set_value(Vector2.ZERO)
 	elif event is InputEventScreenDrag and event.index == _finger_id:
-		_update_from_position(event.position)
+		_update_from_position(_screen_to_local(event.position))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_finger_id = -2
@@ -33,6 +33,12 @@ func _gui_input(event: InputEvent) -> void:
 			_set_value(Vector2.ZERO)
 	elif event is InputEventMouseMotion and _finger_id == -2:
 		_update_from_position(event.position)
+
+
+func _screen_to_local(screen_position: Vector2) -> Vector2:
+	# Screen touch/drag events report viewport coordinates. Convert them to this
+	# Control's local coordinates before comparing with the joystick center.
+	return get_global_transform_with_canvas().affine_inverse() * screen_position
 
 
 func _update_from_position(pointer: Vector2) -> void:
